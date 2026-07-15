@@ -1,0 +1,1 @@
+Continua Meu Jardim Pro. Lê ~/Documents/MeuJardim/HANDOFF_v1.0.md primeiro — tem tudo (state schema, decisões fechadas, fluxos críticos, NSIS config travada, bugs históricos cobertos, bugs conhecidos, backlog). Confirma a leitura em 3 linhas (estado · bugs conhecidos · primeiro item do backlog que faz sentido fazer agora) e espera meu OK pra disparar a fase 1.

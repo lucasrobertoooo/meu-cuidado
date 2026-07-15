@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Meu Jardim · Editor Visual</title>
+<style>
+  :root {
+    --bg: #f5f2ea;
+    --paper: #fffbf5;
+    --paper-2: #f7f0e3;
+    --ink: #2e2a22;
+    --line: #d8cfb6;
+    --accent: #c2603f;
+    --accent-bg: rgba(194,96,63,.08);
+    --safe: #5e7548;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; font-family: -apple-system, BlinkMacSystemFont, sans-serif; background: var(--bg); color: var(--ink); }
+  .app { display: grid; grid-template-rows: 48px 1fr 88px; height: 100vh; gap: 8px; padding: 8px; }
+  .topbar { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; }
+  .topbar select, .topbar button { font-size: 13px; padding: 5px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper-2); cursor: pointer; }
+  .topbar button.primary { background: var(--accent); color: white; border-color: var(--accent); }
+  .topbar button.danger { color: var(--accent); }
+  .topbar .sep { color: var(--line); }
+  .topbar .toggle { display: flex; align-items: center; gap: 4px; cursor: pointer; user-select: none; }
+  .topbar .toggle input { margin: 0; }
+  .main { display: grid; grid-template-columns: 200px 1fr; gap: 8px; min-height: 0; }
+  .palette { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 8px; overflow-y: auto; }
+  .palette h3 { font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: #88806c; margin: 8px 4px 4px; }
+  .palette-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .palette-item { aspect-ratio: 1; background: var(--paper-2); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; padding: 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; transition: transform .1s, border-color .1s; }
+  .palette-item:hover { border-color: var(--accent); transform: scale(1.02); }
+  .palette-item img { max-width: 100%; max-height: 60%; object-fit: contain; }
+  .palette-item-label { font-size: 9px; color: #88806c; text-align: center; margin-top: 2px; line-height: 1.1; }
+  .canvas-wrap { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; position: relative; display: flex; align-items: center; justify-content: center; }
+  .canvas-svg { width: 100%; height: 100%; max-width: 100%; max-height: 100%; display: block; }
+  .canvas-svg image { cursor: move; }
+  .selection-box { fill: none; stroke: var(--accent); stroke-width: 0.4; stroke-dasharray: 1.5 1.5; pointer-events: none; }
+  .resize-handle { fill: white; stroke: var(--accent); stroke-width: 0.3; cursor: nwse-resize; }
+  .layer-far { opacity: .35; }
+  .layer-mid { opacity: .55; }
+  .statusbar { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; display: flex; gap: 16px; align-items: center; font-size: 12px; }
+  .statusbar .row { display: flex; gap: 12px; align-items: center; }
+  .statusbar input[type=number] { width: 56px; padding: 3px 6px; border: 1px solid var(--line); border-radius: 4px; font-size: 12px; }
+  .statusbar input[type=range] { width: 120px; }
+  .statusbar .label { color: #88806c; }
+  .statusbar .selected-name { font-weight: 600; color: var(--accent); }
+  .statusbar .layer-pill { padding: 2px 8px; border-radius: 10px; background: var(--accent-bg); color: var(--accent); font-size: 11px; cursor: pointer; }
+  .help-modal { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: none; align-items: center; justify-content: center; z-index: 100; }
+  .help-modal.open { display: flex; }
+  .help-box { background: var(--paper); padding: 20px 24px; border-radius: 12px; max-width: 480px; }
+  .help-box h2 { margin-top: 0; }
+  .help-box kbd { background: var(--paper-2); border: 1px solid var(--line); border-radius: 4px; padding: 2px 6px; font-family: monospace; font-size: 11px; }
+  .help-box ul { padding-left: 18px; }
+  .help-box li { margin-bottom: 4px; line-height: 1.5; }
+  .help-box .close { float: right; cursor: pointer; color: var(--accent); font-size: 24px; line-height: 1; }
+  .export-modal { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: none; align-items: center; justify-content: center; z-index: 100; }
+  .export-modal.open { display: flex; }
+  .export-box { background: var(--paper); padding: 20px 24px; border-radius: 12px; max-width: 720px; width: 80%; max-height: 80vh; display: flex; flex-direction: column; }
+  .export-box h2 { margin: 0 0 12px; }
+  .export-box textarea { flex: 1; font-family: 'Menlo', monospace; font-size: 11px; padding: 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper-2); resize: none; min-height: 280px; }
+  .export-box .actions { margin-top: 12px; display: flex; gap: 8px; justify-content: flex-end; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <strong>Meu Jardim · Editor</strong>
+    <span class="sep">|</span>
+    <label>Fase: <select id="stageSelect">
+      <option value="10">10 · Floresta</option>
+      <option value="9">9 · Bosque</option>
+      <option value="8">8 · Pomar</option>
+      <option value="7">7 · Árvore florescendo</option>
+      <option value="6">6 · Árvore</option>
+      <option value="5">5 · Arvorezinha</option>
+      <option value="4">4 · Planta</option>
+      <option value="3">3 · Broto</option>
+      <option value="2">2 · Folhagem</option>
+      <option value="1">1 · Muda</option>
+      <option value="0">0 · Vaso</option>
+    </select></label>
+    <span class="sep">|</span>
+    <span class="label">Camadas:</span>
+    <label class="toggle"><input type="checkbox" id="showFar" checked>Far</label>
+    <label class="toggle"><input type="checkbox" id="showMid" checked>Mid</label>
+    <label class="toggle"><input type="checkbox" id="showFg" checked>Frente</label>
+    <label class="toggle"><input type="checkbox" id="showAnimals" checked>Animais</label>
+    <span style="flex:1"></span>
+    <button id="btnHelp" title="atalhos">?</button>
+    <button id="btnSnapshot" title="recarrega o estado atual do nível selecionado">↻ Recarregar fase</button>
+    <button id="btnReset" class="danger" title="apaga tudo">Reset</button>
+    <button id="btnExport" class="primary">Export JSON</button>
+  </div>
+  <div class="main">
+    <div class="palette" id="palette"></div>
+    <div class="canvas-wrap">
+      <svg id="canvas" class="canvas-svg" viewBox="0 0 96 108" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <linearGradient id="skyMist" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#cfdcd0" stop-opacity="0"/>
+            <stop offset="100%" stop-color="#e8eee0" stop-opacity=".6"/>
+          </linearGradient>
+          <linearGradient id="grassG" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#a8c285"/>
+            <stop offset="100%" stop-color="#7a9460"/>
+          </linearGradient>
+          <filter id="skylineBlur" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation=".6"/></filter>
+          <filter id="skylineBlurFar" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="1.2"/></filter>
+        </defs>
+        <g id="bg">
+          <rect x="0" y="0" width="96" height="86" fill="#cfdcd0"/>
+          <rect x="0" y="60" width="96" height="28" fill="url(#skyMist)"/>
+          <rect x="0" y="86" width="96" height="22" fill="url(#grassG)"/>
+          <path d="M0 88 Q24 84 48 87 T96 88 L96 92 L0 92 Z" fill="#9bb87a" opacity=".55"/>
+          <path d="M0 94 Q20 91 40 94 T80 94 T96 95 L96 100 L0 100 Z" fill="#5e7548" opacity=".7"/>
+          <path d="M0 100 L96 100 L96 108 L0 108 Z" fill="#3d5230"/>
+        </g>
+        <g id="layerFar" filter="url(#skylineBlurFar)" class="layer-far"></g>
+        <g id="layerMid" filter="url(#skylineBlur)" class="layer-mid"></g>
+        <g id="layerFg"></g>
+        <g id="layerAnimals"></g>
+        <g id="selection"></g>
+      </svg>
+    </div>
+  </div>
+  <div class="statusbar">
+    <div class="row">
+      <span class="label">Selecionado:</span>
+      <span class="selected-name" id="selName">—</span>
+    </div>
+    <div class="row">
+      <span class="label">x</span>
+      <input type="number" id="inpX" step="0.5" min="0" max="96" disabled>
+      <span class="label">y</span>
+      <input type="number" id="inpY" step="0.5" min="0" max="108" disabled>
+      <span class="label">size</span>
+      <input type="number" id="inpSize" step="0.5" min="1" max="120" disabled>
+      <input type="range" id="inpSizeRange" min="1" max="120" step="0.5" disabled>
+    </div>
+    <div class="row">
+      <span class="layer-pill" id="layerPill" title="clica pra cicrar (L)">layer: —</span>
+      <button id="btnDelete" disabled style="background:none;border:none;color:var(--accent);cursor:pointer;font-size:13px">apagar (Del)</button>
+      <button id="btnDuplicate" disabled style="background:none;border:none;color:var(--accent);cursor:pointer;font-size:13px">duplicar (D)</button>
+    </div>
+    <span style="flex:1"></span>
+    <div class="row"><span class="label">Total itens:</span><span id="itemCount">0</span></div>
+  </div>
+</div>
+
+<div class="help-modal" id="helpModal">
+  <div class="help-box">
+    <span class="close" id="helpClose">&times;</span>
+    <h2>Atalhos</h2>
+    <ul>
+      <li>Clica em item no palette → adiciona no centro</li>
+      <li>Clica/arrasta um item no canvas → move</li>
+      <li>Scroll wheel sobre item → resize</li>
+      <li><kbd>↑↓←→</kbd> → ajuste fino de posição (0.5 unidade)</li>
+      <li>Shift + <kbd>↑↓←→</kbd> → ajuste maior (2 unidades)</li>
+      <li><kbd>+</kbd>/<kbd>-</kbd> → resize fino</li>
+      <li><kbd>L</kbd> → cicla layer (far → mid → frente → animal)</li>
+      <li><kbd>D</kbd> → duplica selecionado</li>
+      <li><kbd>Delete</kbd>/<kbd>Backspace</kbd> → remove</li>
+      <li><kbd>Esc</kbd> → desseleciona</li>
+      <li><strong>Export JSON</strong> → copia tudo. Manda pra mim que eu plugo no app.js.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="export-modal" id="exportModal">
+  <div class="export-box">
+    <h2>Cole esse JSON na conversa</h2>
+    <textarea id="exportText" readonly></textarea>
+    <div class="actions">
+      <button id="exportCopy" class="primary">Copiar</button>
+      <button id="exportClose">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// --- Asset list ---
+const ASSETS = [
+  // plantas em vaso (fases iniciais)
+  { id: 'pot', label: 'vaso', category: 'vaso' },
+  { id: 'muda', label: 'muda', category: 'vaso' },
+  { id: 'folhagem', label: 'folhagem', category: 'vaso' },
+  { id: 'broto', label: 'broto', category: 'vaso' },
+  { id: 'planta', label: 'planta', category: 'vaso' },
+  { id: 'arvorezinha', label: 'arvorezinha', category: 'vaso' },
+  // árvores (frente / mid / far)
+  { id: 'tree-mist-1', label: 'mística jovem', category: 'árvores' },
+  { id: 'tree-mist-2', label: 'mística média', category: 'árvores' },
+  { id: 'tree-mist-3', label: 'mística madura', category: 'árvores' },
+  { id: 'tree-pine', label: 'pinheiro', category: 'árvores' },
+  { id: 'tree-fruit', label: 'frutífera', category: 'árvores' },
+  { id: 'tree-simple', label: 'carvalho', category: 'árvores' },
+  { id: 'tree-blooming', label: 'florescendo', category: 'árvores' },
+  { id: 'fern', label: 'samambaia', category: 'árvores' },
+  { id: 'fern-2', label: 'samambaia 2', category: 'árvores' },
+  { id: 'grass-tuft', label: 'grama+margaridas', category: 'árvores' },
+  // animais
+  { id: 'rabbit', label: 'coelho', category: 'animais' },
+  { id: 'squirrel', label: 'esquilo', category: 'animais' },
+  { id: 'bird', label: 'pássaro', category: 'animais' },
+  { id: 'butterfly', label: 'borboleta', category: 'animais' },
+  { id: 'bee', label: 'abelha', category: 'animais' },
+  { id: 'frog', label: 'sapo', category: 'animais' },
+  { id: 'dragonfly', label: 'libélula', category: 'animais' },
+  { id: 'hummingbird', label: 'beija-flor', category: 'animais' },
+  { id: 'fox', label: 'raposa', category: 'animais' },
+  { id: 'owl', label: 'coruja', category: 'animais' },
+  { id: 'bat', label: 'morcego', category: 'animais' },
+  { id: 'deer', label: 'veado', category: 'animais' },
+  { id: 'firefly-blue', label: 'vagalume', category: 'animais' },
+  // gatos
+  { id: 'cat-marina', label: 'Marina', category: 'gatos' },
+  { id: 'cat-princesa', label: 'Princesa', category: 'gatos' },
+  { id: 'cat-moira', label: 'Moira', category: 'gatos' },
+  { id: 'cat-morgana', label: 'Morgana', category: 'gatos' },
+  { id: 'cat-wasabi', label: 'Wasabi', category: 'gatos' },
+  // mythic
+  { id: 'mage', label: 'mago', category: 'mythic' },
+  { id: 'elf', label: 'elfa', category: 'mythic' },
+  { id: 'dragon', label: 'dragão', category: 'mythic' }
+];
+
+// Aspect ratios reais dos PNGs (width / height)
+const ASPECTS = {
+  'cat-marina': 1.205,
+  'cat-princesa': 0.633,
+  'cat-moira': 0.7,
+  'cat-morgana': 0.56,
+  'cat-wasabi': 1.015
+};
+// outros: 1.0 (square)
+
+// --- State ---
+let items = []; // [{ id, asset, x, y, size, layer }]
+let nextId = 1;
+let selected = null;
+
+const LAYERS = ['far', 'mid', 'foreground', 'animal'];
+const LAYER_LABELS = { far: 'far (fundo desfocado)', mid: 'mid (skyline)', foreground: 'frente', animal: 'animal' };
+
+function aspectOf(asset) { return ASSETS_BY_ID[asset] && ASPECTS[asset] !== undefined ? ASPECTS[asset] : 1.0; }
+const ASSETS_BY_ID = Object.fromEntries(ASSETS.map(a => [a.id, a]));
+
+// --- Snapshot inicial: estado atual da Floresta no app.js ---
+function snapshotFloresta() {
+  const sn = [];
+  // far skyline (12 árvores)
+  const farX = [6, 14, 21, 29, 36, 44, 52, 60, 68, 75, 82, 90];
+  const farTypes = ['tree-pine','tree-simple','tree-pine','tree-mist-3','tree-simple','tree-pine','tree-simple','tree-pine','tree-mist-3','tree-simple','tree-pine','tree-simple'];
+  const farSizes = [12, 14, 11, 15, 13, 12, 14, 11, 14, 13, 12, 11];
+  const farY = [85, 84, 86, 83, 85, 84, 86, 84, 83, 86, 85, 84];
+  for (let i = 0; i < farX.length; i++) sn.push({ id: nextId++, asset: farTypes[i], x: farX[i], y: farY[i], size: farSizes[i], layer: 'far' });
+  // mid skyline (10 árvores)
+  const midX = [10, 24, 38, 52, 64, 76, 88, 18, 32, 46];
+  const midTypes = ['tree-pine','tree-simple','tree-mist-3','tree-pine','tree-simple','tree-mist-3','tree-pine','tree-simple','tree-pine','tree-mist-3'];
+  const midSizes = [20, 24, 22, 21, 23, 20, 22, 21, 19, 23];
+  const midY = [87, 86, 88, 87, 86, 88, 87, 86, 88, 87];
+  for (let i = 0; i < midX.length; i++) sn.push({ id: nextId++, asset: midTypes[i], x: midX[i], y: midY[i], size: midSizes[i], layer: 'mid' });
+  // foreground (12 slots atuais)
+  const fg = [
+    [48, 90, 72, 'tree-mist-3'],
+    [22, 92, 60, 'tree-pine'], [74, 92, 60, 'tree-pine'],
+    [12, 96, 50, 'tree-simple'], [86, 96, 50, 'tree-simple'],
+    [36, 98, 62, 'tree-fruit'], [62, 98, 62, 'tree-mist-2'],
+    [50, 102, 68, 'tree-mist-1'],
+    [18, 104, 54, 'fern'], [82, 104, 54, 'fern'],
+    [30, 106, 52, 'tree-simple'], [70, 106, 52, 'tree-fruit']
+  ];
+  for (const [x, y, size, asset] of fg) sn.push({ id: nextId++, asset, x, y, size, layer: 'foreground' });
+  // animais visíveis (alguns por padrão, Lucas pode adicionar mais via palette)
+  sn.push({ id: nextId++, asset: 'dragon', x: 48, y: 56, size: 102, layer: 'animal' });
+  sn.push({ id: nextId++, asset: 'elf', x: 32, y: 104, size: 102, layer: 'animal' });
+  sn.push({ id: nextId++, asset: 'mage', x: 64, y: 104, size: 102, layer: 'animal' });
+  sn.push({ id: nextId++, asset: 'deer', x: 70, y: 98, size: 21, layer: 'animal' });
+  sn.push({ id: nextId++, asset: 'rabbit', x: 22, y: 95, size: 16, layer: 'animal' });
+  sn.push({ id: nextId++, asset: 'butterfly', x: 18, y: 50, size: 16, layer: 'animal' });
+  sn.push({ id: nextId++, asset: 'hummingbird', x: 78, y: 45, size: 16, layer: 'animal' });
+  sn.push({ id: nextId++, asset: 'cat-marina', x: 30, y: 107, size: 14, layer: 'animal' });
+  sn.push({ id: nextId++, asset: 'cat-princesa', x: 42, y: 107, size: 14, layer: 'animal' });
+  sn.push({ id: nextId++, asset: 'cat-moira', x: 56, y: 107, size: 14, layer: 'animal' });
+  sn.push({ id: nextId++, asset: 'cat-morgana', x: 70, y: 107, size: 14, layer: 'animal' });
+  sn.push({ id: nextId++, asset: 'cat-wasabi', x: 84, y: 107, size: 14, layer: 'animal' });
+  return sn;
+}
+
+// --- Render palette ---
+function renderPalette() {
+  const palette = document.getElementById('palette');
+  palette.innerHTML = '';
+  const cats = ['vaso', 'árvores', 'animais', 'gatos', 'mythic'];
+  cats.forEach(cat => {
+    const h = document.createElement('h3');
+    h.textContent = cat;
+    palette.appendChild(h);
+    const g = document.createElement('div');
+    g.className = 'palette-grid';
+    ASSETS.filter(a => a.category === cat).forEach(a => {
+      const el = document.createElement('div');
+      el.className = 'palette-item';
+      el.innerHTML = `<img src="build/garden/${a.id}.png" alt="${a.label}"><div class="palette-item-label">${a.label}</div>`;
+      el.addEventListener('click', () => addItem(a.id));
+      g.appendChild(el);
+    });
+    palette.appendChild(g);
+  });
+}
+
+function addItem(asset) {
+  const defaultLayer = ASSETS_BY_ID[asset]?.category === 'árvores' ? 'foreground' : 'animal';
+  const defaultSize = ASSETS_BY_ID[asset]?.category === 'árvores' ? 40 : 16;
+  const newItem = { id: nextId++, asset, x: 48, y: 100, size: defaultSize, layer: defaultLayer };
+  items.push(newItem);
+  selectItem(newItem.id);
+  renderCanvas();
+}
+
+// --- Render canvas ---
+function renderCanvas() {
+  const groups = { far: document.getElementById('layerFar'), mid: document.getElementById('layerMid'), foreground: document.getElementById('layerFg'), animal: document.getElementById('layerAnimals') };
+  for (const k of LAYERS) groups[k].innerHTML = '';
+  groups.far.style.display = document.getElementById('showFar').checked ? '' : 'none';
+  groups.mid.style.display = document.getElementById('showMid').checked ? '' : 'none';
+  groups.foreground.style.display = document.getElementById('showFg').checked ? '' : 'none';
+  groups.animal.style.display = document.getElementById('showAnimals').checked ? '' : 'none';
+  for (const it of items) {
+    const aspect = ASPECTS[it.asset] !== undefined ? ASPECTS[it.asset] : 1.0;
+    const w = it.size * aspect;
+    const h = it.size;
+    const img = document.createElementNS('http://www.w3.org/2000/svg', 'image');
+    img.setAttribute('href', `build/garden/${it.asset}.png`);
+    img.setAttribute('x', it.x - w/2);
+    img.setAttribute('y', it.y - h);
+    img.setAttribute('width', w);
+    img.setAttribute('height', h);
+    img.setAttribute('preserveAspectRatio', 'xMidYMax meet');
+    img.setAttribute('data-id', it.id);
+    img.addEventListener('mousedown', startDrag);
+    img.addEventListener('wheel', wheelResize, { passive: false });
+    groups[it.layer].appendChild(img);
+  }
+  renderSelection();
+  document.getElementById('itemCount').textContent = items.length;
+}
+
+function renderSelection() {
+  const sel = document.getElementById('selection');
+  sel.innerHTML = '';
+  if (!selected) return;
+  const it = items.find(x => x.id === selected);
+  if (!it) return;
+  const aspect = ASPECTS[it.asset] !== undefined ? ASPECTS[it.asset] : 1.0;
+  const w = it.size * aspect;
+  const h = it.size;
+  const box = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+  box.setAttribute('class', 'selection-box');
+  box.setAttribute('x', it.x - w/2);
+  box.setAttribute('y', it.y - h);
+  box.setAttribute('width', w);
+  box.setAttribute('height', h);
+  sel.appendChild(box);
+  const handle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+  handle.setAttribute('class', 'resize-handle');
+  handle.setAttribute('cx', it.x + w/2);
+  handle.setAttribute('cy', it.y);
+  handle.setAttribute('r', 1.2);
+  handle.addEventListener('mousedown', startResize);
+  sel.appendChild(handle);
+}
+
+// --- Selection / interaction ---
+function selectItem(id) {
+  selected = id;
+  const it = items.find(x => x.id === id);
+  if (it) {
+    document.getElementById('selName').textContent = it.asset;
+    document.getElementById('inpX').value = it.x;
+    document.getElementById('inpY').value = it.y;
+    document.getElementById('inpSize').value = it.size;
+    document.getElementById('inpSizeRange').value = it.size;
+    document.getElementById('inpX').disabled = false;
+    document.getElementById('inpY').disabled = false;
+    document.getElementById('inpSize').disabled = false;
+    document.getElementById('inpSizeRange').disabled = false;
+    document.getElementById('btnDelete').disabled = false;
+    document.getElementById('btnDuplicate').disabled = false;
+    document.getElementById('layerPill').textContent = 'layer: ' + LAYER_LABELS[it.layer];
+  }
+  renderSelection();
+}
+
+function deselect() {
+  selected = null;
+  document.getElementById('selName').textContent = '—';
+  ['inpX','inpY','inpSize','inpSizeRange','btnDelete','btnDuplicate'].forEach(id => { document.getElementById(id).disabled = true; document.getElementById(id).value = ''; });
+  document.getElementById('layerPill').textContent = 'layer: —';
+  renderSelection();
+}
+
+let dragState = null;
+function startDrag(e) {
+  e.preventDefault();
+  const id = +e.target.getAttribute('data-id');
+  selectItem(id);
+  const svg = document.getElementById('canvas');
+  const pt = svgPoint(e);
+  const it = items.find(x => x.id === id);
+  dragState = { id, offsetX: pt.x - it.x, offsetY: pt.y - it.y };
+  svg.addEventListener('mousemove', onDrag);
+  svg.addEventListener('mouseup', endDrag);
+  svg.addEventListener('mouseleave', endDrag);
+}
+function onDrag(e) {
+  if (!dragState) return;
+  const pt = svgPoint(e);
+  const it = items.find(x => x.id === dragState.id);
+  it.x = +(pt.x - dragState.offsetX).toFixed(1);
+  it.y = +(pt.y - dragState.offsetY).toFixed(1);
+  document.getElementById('inpX').value = it.x;
+  document.getElementById('inpY').value = it.y;
+  renderCanvas();
+}
+function endDrag() {
+  dragState = null;
+  const svg = document.getElementById('canvas');
+  svg.removeEventListener('mousemove', onDrag);
+  svg.removeEventListener('mouseup', endDrag);
+  svg.removeEventListener('mouseleave', endDrag);
+}
+
+let resizeState = null;
+function startResize(e) {
+  e.stopPropagation(); e.preventDefault();
+  if (!selected) return;
+  const it = items.find(x => x.id === selected);
+  resizeState = { id: selected, startSize: it.size, startPt: svgPoint(e) };
+  const svg = document.getElementById('canvas');
+  svg.addEventListener('mousemove', onResize);
+  svg.addEventListener('mouseup', endResize);
+}
+function onResize(e) {
+  if (!resizeState) return;
+  const pt = svgPoint(e);
+  const dx = pt.x - resizeState.startPt.x;
+  const it = items.find(x => x.id === resizeState.id);
+  it.size = Math.max(1, +(resizeState.startSize + dx * 2).toFixed(1));
+  document.getElementById('inpSize').value = it.size;
+  document.getElementById('inpSizeRange').value = it.size;
+  renderCanvas();
+}
+function endResize() {
+  resizeState = null;
+  const svg = document.getElementById('canvas');
+  svg.removeEventListener('mousemove', onResize);
+  svg.removeEventListener('mouseup', endResize);
+}
+
+function wheelResize(e) {
+  e.preventDefault();
+  const id = +e.target.getAttribute('data-id');
+  const it = items.find(x => x.id === id);
+  if (!it) return;
+  selectItem(id);
+  const delta = e.deltaY < 0 ? 1 : -1;
+  it.size = Math.max(1, +(it.size + delta).toFixed(1));
+  document.getElementById('inpSize').value = it.size;
+  document.getElementById('inpSizeRange').value = it.size;
+  renderCanvas();
+}
+
+function svgPoint(e) {
+  const svg = document.getElementById('canvas');
+  const p = svg.createSVGPoint();
+  p.x = e.clientX; p.y = e.clientY;
+  return p.matrixTransform(svg.getScreenCTM().inverse());
+}
+
+// --- Inputs / buttons ---
+document.getElementById('inpX').addEventListener('input', (e) => {
+  if (!selected) return;
+  const it = items.find(x => x.id === selected);
+  it.x = +e.target.value;
+  renderCanvas();
+});
+document.getElementById('inpY').addEventListener('input', (e) => {
+  if (!selected) return;
+  const it = items.find(x => x.id === selected);
+  it.y = +e.target.value;
+  renderCanvas();
+});
+function setSize(v) {
+  if (!selected) return;
+  const it = items.find(x => x.id === selected);
+  it.size = Math.max(1, +v);
+  document.getElementById('inpSize').value = it.size;
+  document.getElementById('inpSizeRange').value = it.size;
+  renderCanvas();
+}
+document.getElementById('inpSize').addEventListener('input', (e) => setSize(e.target.value));
+document.getElementById('inpSizeRange').addEventListener('input', (e) => setSize(e.target.value));
+
+document.getElementById('btnDelete').addEventListener('click', () => {
+  if (!selected) return;
+  items = items.filter(x => x.id !== selected);
+  deselect();
+  renderCanvas();
+});
+document.getElementById('btnDuplicate').addEventListener('click', () => {
+  if (!selected) return;
+  const it = items.find(x => x.id === selected);
+  const newIt = { ...it, id: nextId++, x: it.x + 5, y: it.y };
+  items.push(newIt);
+  selectItem(newIt.id);
+  renderCanvas();
+});
+document.getElementById('layerPill').addEventListener('click', () => cycleLayer());
+
+function cycleLayer() {
+  if (!selected) return;
+  const it = items.find(x => x.id === selected);
+  const idx = LAYERS.indexOf(it.layer);
+  it.layer = LAYERS[(idx + 1) % LAYERS.length];
+  document.getElementById('layerPill').textContent = 'layer: ' + LAYER_LABELS[it.layer];
+  renderCanvas();
+}
+
+['showFar','showMid','showFg','showAnimals'].forEach(id => {
+  document.getElementById(id).addEventListener('change', renderCanvas);
+});
+
+document.getElementById('btnReset').addEventListener('click', () => {
+  if (!confirm('Apaga tudo da cena?')) return;
+  items = []; nextId = 1; deselect(); renderCanvas();
+});
+// V7.8 · Snapshots por stage — espelha exatamente o que está hardcoded no app.js
+function snapshotByStage(stage) {
+  if (stage === 0) {
+    return [{ id: nextId++, asset: 'pot', x: 48, y: 108, size: 58, layer: 'foreground' }];
+  }
+  if (stage === 1) return [{ id: nextId++, asset: 'muda',     x: 48, y: 106, size: 82, layer: 'foreground' }];
+  if (stage === 2) return [{ id: nextId++, asset: 'folhagem', x: 48, y: 106, size: 82, layer: 'foreground' }];
+  if (stage === 3) return [{ id: nextId++, asset: 'broto',    x: 48, y: 106, size: 82, layer: 'foreground' }];
+  if (stage === 4) return [{ id: nextId++, asset: 'planta',         x: 48, y: 108, size: 44, layer: 'foreground' }];
+  if (stage === 5) return [{ id: nextId++, asset: 'arvorezinha',    x: 48, y: 108, size: 88, layer: 'foreground' }];
+  if (stage === 6) return [{ id: nextId++, asset: 'tree-simple',    x: 48, y: 108, size: 90, layer: 'foreground' }];
+  if (stage === 7) return [{ id: nextId++, asset: 'tree-blooming',  x: 48, y: 108, size: 94, layer: 'foreground' }];
+  if (stage === 8) return snapshotPomar();
+  if (stage === 9) return snapshotBosque();
+  if (stage === 10) return snapshotFloresta();
+  return [];
+}
+
+function snapshotPomar() {
+  // Espelha pomarSlots do app.js _stageSVG stage 8
+  const slots = [
+    ['tree-fruit',  32.3,  93.5,  26],
+    ['tree-mist-1', 49.9,  94.1,  28],
+    ['tree-simple', 82.3,  98.7,  47],
+    ['tree-simple', 11,    104.7, 64.2],
+    ['tree-fruit',  114.5, 159.1, 93]
+  ];
+  return slots.map(([asset, x, y, size]) => ({ id: nextId++, asset, x, y, size, layer: 'foreground' }));
+}
+
+function snapshotBosque() {
+  // Espelha bosqueSlots do app.js _stageSVG stage 9
+  const slots = [
+    ['fern',         7.2,   107.2, 21],
+    ['grass-tuft',   7.9,   116.5, 33],
+    ['tree-simple',  9.5,   101.4, 71.2],
+    ['grass-tuft',   21.5,  117,   33],
+    ['tree-fruit',   32.3,  93.5,  26],
+    ['tree-mist-2',  50.5,  97,    44],
+    ['fern-2',       61.8,  97.3,  10],
+    ['tree-pine',    70.9,  90,    26],
+    ['fern',         77.4,  107.6, 22],
+    ['grass-tuft',   78.1,  116.8, 33],
+    ['tree-simple',  89.1,  93,    35],
+    ['tree-pine',    95.2,  132.5, 99]
+  ];
+  return slots.map(([asset, x, y, size]) => ({ id: nextId++, asset, x, y, size, layer: 'foreground' }));
+}
+
+document.getElementById('btnSnapshot').addEventListener('click', () => {
+  const stage = +document.getElementById('stageSelect').value;
+  items = snapshotByStage(stage); deselect(); renderCanvas();
+});
+
+// V7.8 · trocar stage no dropdown puxa a config automaticamente
+document.getElementById('stageSelect').addEventListener('change', (e) => {
+  const stage = +e.target.value;
+  if (items.length > 0) {
+    if (!confirm(`Carregar a configuração atual do nível ${stage}? (descarta o que tem agora)`)) return;
+  }
+  items = snapshotByStage(stage); deselect(); renderCanvas();
+});
+
+// --- Export ---
+document.getElementById('btnExport').addEventListener('click', () => {
+  const grouped = { far: [], mid: [], foreground: [], animal: [] };
+  for (const it of items) grouped[it.layer].push({ asset: it.asset, x: it.x, y: it.y, size: it.size });
+  // ordena por x dentro de cada layer pra ficar legível
+  for (const k of LAYERS) grouped[k].sort((a, b) => a.x - b.x);
+  const out = {
+    stage: +document.getElementById('stageSelect').value,
+    total: items.length,
+    far: grouped.far,
+    mid: grouped.mid,
+    foreground: grouped.foreground,
+    animals: grouped.animal
+  };
+  const ta = document.getElementById('exportText');
+  ta.value = JSON.stringify(out, null, 2);
+  document.getElementById('exportModal').classList.add('open');
+});
+document.getElementById('exportCopy').addEventListener('click', () => {
+  const ta = document.getElementById('exportText');
+  ta.select(); document.execCommand('copy');
+  document.getElementById('exportCopy').textContent = '✓ copiado';
+  setTimeout(() => document.getElementById('exportCopy').textContent = 'Copiar', 1500);
+});
+document.getElementById('exportClose').addEventListener('click', () => document.getElementById('exportModal').classList.remove('open'));
+
+// --- Help ---
+document.getElementById('btnHelp').addEventListener('click', () => document.getElementById('helpModal').classList.add('open'));
+document.getElementById('helpClose').addEventListener('click', () => document.getElementById('helpModal').classList.remove('open'));
+
+// --- Keyboard ---
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  if (!selected) {
+    if (e.key === 'Escape') deselect();
+    return;
+  }
+  const it = items.find(x => x.id === selected);
+  if (!it) return;
+  const step = e.shiftKey ? 2 : 0.5;
+  let handled = true;
+  if (e.key === 'ArrowLeft') it.x = +(it.x - step).toFixed(1);
+  else if (e.key === 'ArrowRight') it.x = +(it.x + step).toFixed(1);
+  else if (e.key === 'ArrowUp') it.y = +(it.y - step).toFixed(1);
+  else if (e.key === 'ArrowDown') it.y = +(it.y + step).toFixed(1);
+  else if (e.key === '+' || e.key === '=') it.size = +(it.size + step).toFixed(1);
+  else if (e.key === '-' || e.key === '_') it.size = Math.max(1, +(it.size - step).toFixed(1));
+  else if (e.key === 'l' || e.key === 'L') cycleLayer();
+  else if (e.key === 'd' || e.key === 'D') document.getElementById('btnDuplicate').click();
+  else if (e.key === 'Delete' || e.key === 'Backspace') document.getElementById('btnDelete').click();
+  else if (e.key === 'Escape') deselect();
+  else handled = false;
+  if (handled) {
+    e.preventDefault();
+    document.getElementById('inpX').value = it.x;
+    document.getElementById('inpY').value = it.y;
+    document.getElementById('inpSize').value = it.size;
+    document.getElementById('inpSizeRange').value = it.size;
+    renderCanvas();
+  }
+});
+
+document.getElementById('canvas').addEventListener('mousedown', (e) => {
+  if (e.target.id === 'canvas' || e.target.tagName === 'rect' || e.target.tagName === 'path') deselect();
+});
+
+// --- Init ---
+renderPalette();
+// V7.8 · init com Floresta (stage 10) como padrão; usuário pode trocar no dropdown
+items = snapshotByStage(10);
+renderCanvas();
+</script>
+</body>
+</html>

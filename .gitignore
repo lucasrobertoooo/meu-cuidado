@@ -1,0 +1,15 @@
+node_modules/
+dist/
+*.bak
+*.bak-*
+.DS_Store
+*.log
+# docs de dev (não vão pro repo público)
+HANDOFF_*.md
+_review/
+galeria-personagem.html
+**/PROMPTS.md
+# pesados / assets mortos do jardim
+LAYBERS.psd
+*.psd
+build/garden/

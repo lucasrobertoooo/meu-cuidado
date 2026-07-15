@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; script-src 'self'; img-src 'self' data:; media-src 'self' data:;">
+  <title>Meu Cuidado</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;1,9..144,400&family=Hanken+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="wrap">
+    <header class="bar">
+      <div class="bar-drag">
+        <span class="ttl">Meu cuidado <span class="ttl-ver" id="headerVer"></span></span>
+      </div>
+      <div class="bar-actions">
+        <button id="btnPin" class="bar-icon" type="button" aria-label="Fixar na frente" title="Fixar na frente"></button>
+        <button id="btnMini" class="bar-icon" type="button" aria-label="Modo compacto" title="Modo compacto"></button>
+        <button id="btnSettings" class="bar-icon" type="button" data-icon="sliders" aria-label="Ajustes" title="Ajustes"></button>
+        <button id="btnClose" class="bar-icon bar-close" type="button" data-icon="x" aria-label="Fechar" title="Fechar"></button>
+      </div>
+    </header>
+
+    <div class="mini-view" id="miniView">
+      <button class="mini-bubble" id="miniBubble" type="button" title="Abrir Meu Cuidado" aria-label="Abrir Meu Cuidado">
+        <svg class="mini-ring" viewBox="0 0 48 48" aria-hidden="true">
+          <circle class="mini-ring-track" cx="24" cy="24" r="21"/>
+          <circle class="mini-ring-fill" id="miniRingFill" cx="24" cy="24" r="21"/>
+        </svg>
+        <span class="mini-face" id="miniFace"></span>
+        <span class="mini-glyph" id="miniGlyph"></span>
+        <span class="mini-badge" id="miniBadge"></span>
+      </button>
+      <button class="mini-close" id="miniClose" type="button" title="Fechar" aria-label="Fechar">✕</button>
+    </div>
+
+    <p class="greet" id="greet">Olá, <em>de novo aqui</em></p>
+    <p class="momento" id="momento">Um cantinho pra cuidar de ti todos os dias.</p>
+
+    <div class="levelrow">
+      <div class="lvl-emoji" id="lvlEmoji">🌱</div>
+      <div class="lvl-meta">
+        <div class="lvl-top">
+          <span class="lvl" id="lvl">Semente</span>
+          <span class="xpnum" id="xpnum">0 / 1000</span>
+        </div>
+        <div class="xpbar"><div class="xpfill" id="xpfill"></div></div>
+      </div>
+    </div>
+
+    <div class="garden" id="garden">
+      <div class="garden-head" style="display:flex;justify-content:space-between;align-items:center;width:100%">
+        <span class="label" id="gardenLabel">Companheiro</span>
+        <button class="garden-quests-btn" id="questsBtn" type="button" title="ver conquistas">
+          <span class="qbtn-ico" data-icon="star"></span><span>Conquistas</span><span class="qct-badge" id="questsCount">0</span>
+        </button>
+      </div>
+      <div class="plant" id="plant"></div>
+      <div class="creature-fx" id="creatureFx" aria-hidden="true"></div>
+      <div class="ginfo">
+        <div class="stage" id="stage"></div>
+        <div class="care-days" id="careDays" title="Dias em que você cuidou de você — só cresce"></div>
+      </div>
+      <div class="creature-speech" id="creatureSpeech">
+        <div class="speech-bubble">
+          <div class="speech-text" id="speechText"></div>
+          <div class="speech-actions" id="speechActions"></div>
+        </div>
+      </div>
+    </div>
+
+    <section class="carregar-card" id="carregarCard"></section>
+
+    <div class="actionrow" id="actionRowBloco">
+      <button class="actioncard primary" id="cardBloco" type="button">
+        <div class="actioncard-emoji" data-icon="play"></div>
+        <div class="actioncard-body">
+          <div class="actioncard-title">Começar um bloco</div>
+          <div class="actioncard-sub" id="blocoSub">25 min de foco · +50 xp ao concluir</div>
+        </div>
+      </button>
+      <button class="actioncard break" id="cardBreak" type="button" aria-label="Pausa" title="Pausa">
+        <div class="actioncard-emoji icn-sleep" id="cardBreakEmoji"></div>
+      </button>
+    </div>
+
+    <section class="water-card" id="waterCard"></section>
+
+    <div id="negativeLimitsHost"></div>
+
+    <div class="actiongrid actiongrid-3" id="actionGridDaily">
+      <button class="actioncard" id="cardLeitura" type="button">
+        <div class="actioncard-emoji" data-icon="book"></div>
+        <div class="actioncard-body">
+          <div class="actioncard-title">Leitura do dia</div>
+          <div class="actioncard-sub" id="leituraSub">15 min · +20 xp</div>
+        </div>
+      </button>
+      <button class="actioncard" id="cardMobi" type="button">
+        <div class="actioncard-emoji" data-icon="activity"></div>
+        <div class="actioncard-body">
+          <div class="actioncard-title">Mobilidade</div>
+          <div class="actioncard-sub">5 min anti-desk</div>
+        </div>
+      </button>
+      <button class="actioncard" id="cardAtencao" type="button">
+        <div class="actioncard-emoji" data-icon="eye"></div>
+        <div class="actioncard-body">
+          <div class="actioncard-title">Atenção</div>
+          <div class="actioncard-sub">Olhos · Respiração</div>
+        </div>
+      </button>
+    </div>
+
+    <!-- readingCard original mantido escondido pra compatibilidade com lógica existente -->
+    <section class="reading-card" id="readingCard" style="display:none"></section>
+
+    <section class="card" id="cardPrioridades">
+      <div class="card-head">
+        <span class="label">Prioridades de hoje</span>
+        <span class="card-sub" id="priCount">0/5</span>
+      </div>
+      <div class="priorities-intro">Eleja suas prioridades · Resolve uma de cada vez</div>
+      <div class="priorities-list" id="prioritiesList"></div>
+      <div class="priority-add">
+        <input id="priorityInput" type="text" placeholder="Adicionar prioridade…" maxlength="120">
+        <button class="b solid" id="priorityAddBtn" type="button">+</button>
+      </div>
+      <div class="priority-history" id="priorityHistory"></div>
+    </section>
+
+    <section class="notes-card" id="notesCard"></section>
+
+    <section class="cycle-card" id="cycleCard"></section>
+
+    <div class="ach-showcase" id="achShowcase"></div>
+
+    <footer class="bottom-note">
+      <span class="foot-next" id="nextHint">—</span>
+      <span class="foot-sep">·</span>
+      <button class="foot-ach-btn" id="footAchBtn" type="button" aria-label="Ver conquistas"><span class="foot-ach-ico" data-icon="star"></span> <span id="footAchCount">0</span></button>
+      <span class="foot-sep">·</span>
+      <span id="footVersion">Meu Cuidado</span>
+    </footer>
+  </div>
+
+  <div class="scrim hidden" id="scrim">
+    <div class="scrim-panel" id="scrimPanel"></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

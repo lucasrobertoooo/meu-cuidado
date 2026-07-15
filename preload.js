@@ -1,0 +1,51 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('jardim', {
+  state: {
+    get: () => ipcRenderer.invoke('state:get'),
+    set: (newState) => ipcRenderer.invoke('state:set', newState),
+    patch: (patch) => ipcRenderer.invoke('state:patch', patch)
+  },
+  notify: (title, body) => ipcRenderer.invoke('notify', { title, body }),
+  reminders: {
+    get: () => ipcRenderer.invoke('reminders:get'),
+    set: (reminders) => ipcRenderer.invoke('reminders:set', reminders),
+    toggle: (id) => ipcRenderer.invoke('reminders:toggle', id),
+    setTimes: (id, times) => ipcRenderer.invoke('reminders:setTimes', { id, times }),
+    snoozeAll: (minutes) => ipcRenderer.invoke('reminders:snoozeAll', minutes),
+    snoozeUntilTonight: () => ipcRenderer.invoke('reminders:snoozeUntilTonight'),
+    fireNow: (id) => ipcRenderer.invoke('reminders:fireNow', id),
+    testIn: (id, seconds) => ipcRenderer.invoke('reminders:testIn', { id, seconds }),
+    nextInfo: () => ipcRenderer.invoke('reminders:nextInfo'),
+    onChanged: (cb) => ipcRenderer.on('reminders:changed', cb),
+    onFired: (cb) => ipcRenderer.on('reminder:fired', (_e, data) => cb(data))
+  },
+  app: {
+    version: () => ipcRenderer.invoke('app:version'),
+    userDataPath: () => ipcRenderer.invoke('app:userDataPath'),
+    isPackaged: () => ipcRenderer.invoke('app:isPackaged'),
+    relaunch: () => ipcRenderer.invoke('app:relaunch')
+  },
+  behavior: {
+    get: () => ipcRenderer.invoke('behavior:get'),
+    set: (behavior) => ipcRenderer.invoke('behavior:set', behavior)
+  },
+  data: {
+    clearHistory: () => ipcRenderer.invoke('data:clearHistory'),
+    resetAll: () => ipcRenderer.invoke('data:resetAll'),
+    export: () => ipcRenderer.invoke('data:export'),
+    import: () => ipcRenderer.invoke('data:import')
+  },
+  win: {
+    setMode: (mode) => ipcRenderer.invoke('window:setMode', mode),
+    getMode: () => ipcRenderer.invoke('window:getMode'),
+    onModeChanged: (cb) => ipcRenderer.on('window:modeChanged', (_e, mode) => cb(mode)),
+    setAlwaysOnTop: (val) => ipcRenderer.invoke('window:setAlwaysOnTop', val),
+    getAlwaysOnTop: () => ipcRenderer.invoke('window:getAlwaysOnTop'),
+    close: () => ipcRenderer.invoke('window:close'),
+    resetSize: () => ipcRenderer.invoke('window:resetSize'),
+    dragStart: (ox, oy) => ipcRenderer.send('window:dragStart', { ox, oy }),
+    dragMove: () => ipcRenderer.send('window:dragMove'),
+    dragEnd: () => ipcRenderer.send('window:dragEnd')
+  }
+});

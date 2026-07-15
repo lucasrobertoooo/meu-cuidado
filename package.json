@@ -1,0 +1,84 @@
+{
+  "name": "meu-cuidado",
+  "productName": "Meu Cuidado",
+  "version": "1.0.0",
+  "description": "Companheiro de autocuidado",
+  "main": "main.js",
+  "author": "Lucas Arrais",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win",
+    "dist:mac": "electron-builder --mac",
+    "publish": "electron-builder --win --publish always"
+  },
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "br.com.lucas.meucuidado",
+    "productName": "Meu Cuidado",
+    "publish": {
+      "provider": "github",
+      "owner": "lucasrobertoooo",
+      "repo": "meu-cuidado"
+    },
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**/*",
+      "build/icon.png",
+      "build/icon.ico",
+      "build/tray-icon.png",
+      "build/mobi/*.{jpg,jpeg,png,webp}",
+      "build/garden/*.png",
+      "build/creature/*.png",
+      "build/icons/*.png",
+      "build/audio/**/*.{wav,mp3}",
+      "package.json"
+    ],
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "oneClick": true,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Meu Cuidado",
+      "menuCategory": false,
+      "uninstallDisplayName": "Meu Cuidado",
+      "runAfterFinish": false,
+      "deleteAppDataOnUninstall": false,
+      "differentialPackage": false,
+      "packElevateHelper": false,
+      "warningsAsErrors": true,
+      "artifactName": "Meu Cuidado Setup ${version}.${ext}",
+      "include": "build/installer.nsh"
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.healthcare-fitness"
+    }
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.9"
+  }
+}
