@@ -5667,6 +5667,19 @@ async function openSettings() {
     </div>
 
     <div class="set-group">
+      <div class="set-group-head">Sincronizar com o celular (beta)</div>
+      <div class="set-row" style="flex-direction:column;align-items:stretch;gap:8px">
+        <span class="set-row-hint" style="text-align:left">Cola o token (PAT) do <b>meu-cuidado-sync</b>. Ele conecta o Meu Treino do celular ao card de treino aqui. Fica só neste computador.</span>
+        <input id="syncPatInput" type="password" placeholder="github_pat_… (cola aqui)" value="" autocomplete="off" style="width:100%;box-sizing:border-box">
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button class="b ghost" id="syncTestBtn" type="button">Testar</button>
+          <button class="b solid" id="syncSaveBtn" type="button">Salvar token</button>
+        </div>
+        <span class="set-row-hint" id="syncStatus" style="text-align:center">${(state.sync && state.sync.pat) ? 'Token salvo ✓' : 'Sem token ainda.'}</span>
+      </div>
+    </div>
+
+    <div class="set-group">
       <div class="set-group-head">Configurações avançadas</div>
       <div class="set-row" style="justify-content:space-between;align-items:center">
         <span>Modo desenvolvedor (debug)</span>
@@ -5706,6 +5719,27 @@ async function openSettings() {
 
   if (prevScroll > 0) {
     requestAnimationFrame(() => { $('scrimPanel').scrollTop = prevScroll; });
+  }
+
+  // sync (PAT) — conecta o card de treino ao Meu Treino do celular
+  {
+    const syncSave = $('syncSaveBtn');
+    if (syncSave) syncSave.addEventListener('click', async () => {
+      const inp = $('syncPatInput'); const v = (inp?.value || '').trim();
+      const stEl = $('syncStatus');
+      if (v.length < 20) { if (stEl) stEl.textContent = 'Token inválido — cola o github_pat_ completo.'; return; }
+      state = await window.jardim.state.patch({ sync: { owner: 'lucasrobertoooo', repo: 'meu-cuidado-sync', pat: v } });
+      if (inp) inp.value = '';
+      if (stEl) stEl.textContent = 'Token salvo ✓ — publicando…';
+      try { const r = await window.jardim.sync.testPublish(); if (stEl) stEl.textContent = (r && r.ok && r.cfg) ? 'Conectado ✓' : 'Salvo, mas sem publicar.'; } catch (e) { if (stEl) stEl.textContent = 'Salvo (erro ao publicar).'; }
+      try { renderTreino(); } catch (e) {}
+    });
+    const syncTest = $('syncTestBtn');
+    if (syncTest) syncTest.addEventListener('click', async () => {
+      const stEl = $('syncStatus');
+      try { const r = await window.jardim.sync.testPublish(); if (stEl) stEl.textContent = (r && r.ok && r.cfg) ? 'Conectado ✓ (snapshot enviado)' : 'Sem token/config ainda.'; } catch (e) { if (stEl) stEl.textContent = 'Erro ao testar.'; }
+      try { renderTreino(); } catch (e) {}
+    });
   }
 
   // toggles dos reminders
