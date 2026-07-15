@@ -23,7 +23,8 @@
     "publish": {
       "provider": "github",
       "owner": "lucasrobertoooo",
-      "repo": "meu-cuidado"
+      "repo": "meu-cuidado",
+      "releaseType": "release"
     },
     "directories": {
       "output": "dist",
