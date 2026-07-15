@@ -2,6 +2,7 @@ const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, nativeImage, glob
 const path = require('path');
 const fs = require('fs');
 const { autoUpdater } = require('electron-updater');
+const https = require('https');
 
 // Auto-update via GitHub Releases: checa ao abrir, baixa em background e instala ao fechar.
 // Só no app instalado (dev não tem release). A esposa nunca mais instala na mão.
@@ -407,12 +408,97 @@ function saveState(state) {
     const tmp = stateFile + '.tmp';
     fs.writeFileSync(tmp, JSON.stringify(state, null, 2));
     fs.renameSync(tmp, stateFile);
+    try { schedulePublishSnapshot(state); } catch (_) {}
     return true;
   } catch (e) {
     console.error('saveState failed:', e);
     return false;
   }
 }
+
+/* ============================================================
+ * SYNC · Canal de saída (Fase 0) — publica snapshot enxuto no repo privado
+ * Adjacente ao saveState, NUNCA bloqueia o save. Só publica se mudou, throttle 20s.
+ * Config em state.sync {owner,repo,pat,branch} OU sync-config.json no userData.
+ * ============================================================ */
+function _syncCfg(state) {
+  let cfg = (state && state.sync) || null;
+  if (!cfg || !cfg.pat) {
+    for (const p of [path.join(userDataDir, 'sync-config.json'), path.join(__dirname, 'sync-config.json')]) {
+      try { const c = JSON.parse(fs.readFileSync(p, 'utf8')); if (c && c.pat) { cfg = c; break; } } catch (_) {}
+    }
+  }
+  return (cfg && cfg.pat && cfg.owner && cfg.repo) ? cfg : null;
+}
+function _dayKeyLocal() { return new Date().toLocaleDateString('sv-SE'); }
+function buildSnapshot(state) {
+  const s = state || {};
+  const g = s.gamification || {};
+  const wlog = (s.water && s.water.log) || {};
+  return {
+    v: 1,
+    ts: Date.now(),
+    xp: s.xp || 0,
+    careDays: (g.careDays != null ? g.careDays : ((s.stats && s.stats.careDays) || 0)),
+    creatureNames: s.creatureNames || {},
+    doneToday: (s.xpCredits && Array.isArray(s.xpCredits.keys)) ? { day: s.xpCredits.day || '', keys: s.xpCredits.keys } : { day: '', keys: [] },
+    water: wlog[_dayKeyLocal()] || 0,
+    waterGoalMl: (s.water && s.water.goalMl) || 2000,
+  };
+}
+function _ghReq(cfg, method, apiPath, bodyObj) {
+  return new Promise((resolve, reject) => {
+    const data = bodyObj ? JSON.stringify(bodyObj) : null;
+    const req = https.request({
+      hostname: 'api.github.com', path: apiPath, method,
+      headers: Object.assign({
+        'Authorization': 'Bearer ' + cfg.pat,
+        'Accept': 'application/vnd.github+json',
+        'User-Agent': 'meu-cuidado-sync',
+        'X-GitHub-Api-Version': '2022-11-28',
+      }, data ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) } : {}),
+    }, res => { let buf = ''; res.on('data', d => buf += d); res.on('end', () => { let j = null; try { j = JSON.parse(buf); } catch (_) {} resolve({ status: res.statusCode, json: j }); }); });
+    req.on('error', reject);
+    req.setTimeout(15000, () => { req.destroy(new Error('timeout')); });
+    if (data) req.write(data);
+    req.end();
+  });
+}
+async function _ghPutFile(cfg, file, content) {
+  const branch = cfg.branch || 'main';
+  const base = '/repos/' + cfg.owner + '/' + cfg.repo + '/contents/' + file;
+  let sha = null;
+  try { const g = await _ghReq(cfg, 'GET', base + '?ref=' + branch); if (g.status === 200 && g.json && g.json.sha) sha = g.json.sha; } catch (_) {}
+  const put = await _ghReq(cfg, 'PUT', base, Object.assign({
+    message: 'snapshot ' + new Date().toISOString(),
+    content: Buffer.from(content, 'utf8').toString('base64'),
+    branch,
+  }, sha ? { sha } : {}));
+  if (put.status >= 200 && put.status < 300) return true;
+  throw new Error('HTTP ' + put.status + (put.json && put.json.message ? ' ' + put.json.message : ''));
+}
+let _snapTimer = null, _snapPending = null, _lastSnapPush = 0, _lastSnapHash = '';
+function schedulePublishSnapshot(state) {
+  _snapPending = state;
+  if (_snapTimer) return;
+  const run = () => { _snapTimer = null; const st = _snapPending; _snapPending = null; _publishSnapshotNow(st); };
+  const since = Date.now() - _lastSnapPush;
+  if (since >= 20000) run(); else _snapTimer = setTimeout(run, 20000 - since);
+}
+async function _publishSnapshotNow(state) {
+  const cfg = _syncCfg(state);
+  if (!cfg) return; // sem PAT/repo → no-op silencioso
+  const snap = buildSnapshot(state);
+  const body = JSON.stringify(snap);
+  const hash = body.length + '|' + snap.xp + '|' + snap.careDays + '|' + snap.water + '|' + (snap.doneToday.keys || []).join(',');
+  if (hash === _lastSnapHash) return; // nada mudou
+  try {
+    await _ghPutFile(cfg, 'snapshot.json', body);
+    _lastSnapPush = Date.now(); _lastSnapHash = hash;
+  } catch (e) { console.error('[sync] publish falhou (não bloqueia):', e.message); }
+}
+// IPC de teste: força um publish agora (pra validar o canal)
+ipcMain.handle('sync:testPublish', () => { try { const st = loadState(); _lastSnapHash = ''; _publishSnapshotNow(st); return { ok: true, cfg: !!_syncCfg(st) }; } catch (e) { return { ok: false, err: String(e) }; } });
 
 /* ============================================================
  * Window + Tray
