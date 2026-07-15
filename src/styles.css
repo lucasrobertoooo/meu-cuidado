@@ -3784,3 +3784,16 @@ body.mini .coffee-card { display: none; }
   align-items: center;
   gap: 8px;
 }
+
+/* ===== Card Treino (espelho do Meu Treino) ===== */
+.treino-card .card-head .label{display:inline-flex;align-items:center;gap:6px}
+.treino-card .icn{width:1em;height:1em;vertical-align:-.12em}
+.treino-card .tr-done{display:inline-flex;align-items:center;gap:4px;color:var(--sage);font-weight:700}
+.tr-open{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:none;cursor:pointer;
+  background:linear-gradient(135deg,var(--sage),#b21e30);color:#fff;border-radius:14px;padding:13px 15px;margin-top:4px}
+.tr-open:hover{filter:brightness(1.06)}
+.tr-open.is-done{background:var(--sage-soft);color:var(--sage)}
+.tr-open-body{flex:1;min-width:0}
+.tr-open-title{font-weight:700;font-size:15px}
+.tr-open-sub{font-size:12px;opacity:.9;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tr-open-cta{flex:none;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;opacity:.9}

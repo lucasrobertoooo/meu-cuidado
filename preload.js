@@ -36,6 +36,10 @@ contextBridge.exposeInMainWorld('jardim', {
     export: () => ipcRenderer.invoke('data:export'),
     import: () => ipcRenderer.invoke('data:import')
   },
+  sync: {
+    getTreinoStatus: () => ipcRenderer.invoke('sync:getTreinoStatus'),
+    openTreino: () => ipcRenderer.invoke('sync:openTreino')
+  },
   win: {
     setMode: (mode) => ipcRenderer.invoke('window:setMode', mode),
     getMode: () => ipcRenderer.invoke('window:getMode'),

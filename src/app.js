@@ -6000,6 +6000,32 @@ async function openSettings() {
   }
 }
 
+/* ---------- Treino (espelho do Meu Treino via sync) ---------- */
+async function renderTreino() {
+  const card = $('treinoCard'); if (!card) return;
+  let st = null;
+  try { st = await window.jardim.sync.getTreinoStatus(); } catch (e) {}
+  if (!st || !st.name) { card.style.display = 'none'; card.innerHTML = ''; return; }
+  const today = new Date().toLocaleDateString('sv-SE');
+  const fresh = st.ts && (new Date(st.ts).toLocaleDateString('sv-SE') === today);
+  const done = fresh && !!st.doneToday;
+  card.style.display = '';
+  card.innerHTML = `
+    <div class="card-head">
+      <span class="label">${ICN('activity')} Treino de hoje</span>
+      ${done ? `<span class="card-sub tr-done">${ICN('check')} feito</span>` : ''}
+    </div>
+    <button class="tr-open ${done ? 'is-done' : ''}" id="trOpen" type="button">
+      <div class="tr-open-body">
+        <div class="tr-open-title">${escapeHtml(st.name)}</div>
+        <div class="tr-open-sub">${escapeHtml(st.focus || '')}</div>
+      </div>
+      <span class="tr-open-cta">${done ? 'ver' : 'treinar'}</span>
+    </button>`;
+  const b = card.querySelector('#trOpen');
+  if (b) b.addEventListener('click', () => { try { window.jardim.sync.openTreino(); } catch (e) {} });
+}
+
 /* ---------- Boot ---------- */
 let state = null;
 
@@ -6009,6 +6035,7 @@ async function refreshAll() {
   renderPlant(state);
   renderCarregar();
   renderWater();
+  renderTreino();
   renderNegativeLimits();
   renderReading();
   renderNotes();

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, nativeImage, globalShortcut, screen, powerMonitor, dialog } = require('electron');
+const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, nativeImage, globalShortcut, screen, powerMonitor, dialog, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { autoUpdater } = require('electron-updater');
@@ -499,6 +499,25 @@ async function _publishSnapshotNow(state) {
 }
 // IPC de teste: força um publish agora (pra validar o canal)
 ipcMain.handle('sync:testPublish', () => { try { const st = loadState(); _lastSnapHash = ''; _publishSnapshotNow(st); return { ok: true, cfg: !!_syncCfg(st) }; } catch (e) { return { ok: false, err: String(e) }; } });
+const MEU_TREINO_URL = 'https://lucasrobertoooo.github.io/meu-treino-ela/';
+let _treinoStatusCache = null, _treinoStatusAt = 0;
+async function _ghGetJson(cfg, file) {
+  try {
+    const r = await _ghReq(cfg, 'GET', '/repos/' + cfg.owner + '/' + cfg.repo + '/contents/' + file + '?ref=' + (cfg.branch || 'main'));
+    if (r.status === 200 && r.json && r.json.content) { return JSON.parse(Buffer.from(r.json.content, 'base64').toString('utf8')); }
+  } catch (_) {}
+  return null;
+}
+async function readTreinoStatus(force) {
+  const cfg = _syncCfg(loadState()); if (!cfg) return null;
+  const now = Date.now();
+  if (!force && _treinoStatusCache && (now - _treinoStatusAt < 25000)) return _treinoStatusCache;
+  const st = await _ghGetJson(cfg, 'treino-status.json');
+  if (st) { _treinoStatusCache = st; _treinoStatusAt = now; }
+  return st || _treinoStatusCache;
+}
+ipcMain.handle('sync:getTreinoStatus', async () => { try { return await readTreinoStatus(); } catch (e) { return null; } });
+ipcMain.handle('sync:openTreino', () => { try { shell.openExternal(MEU_TREINO_URL); return true; } catch (e) { return false; } });
 
 /* ============================================================
  * Window + Tray
