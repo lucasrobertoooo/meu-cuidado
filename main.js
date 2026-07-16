@@ -6,13 +6,41 @@ const https = require('https');
 
 // Auto-update via GitHub Releases: checa ao abrir, baixa em background e instala ao fechar.
 // Só no app instalado (dev não tem release). A esposa nunca mais instala na mão.
+const RELEASES_URL = 'https://github.com/lucasrobertoooo/meu-cuidado/releases/latest';
+let _updateFound = false, _updateErrorShown = false;
+// Se o auto-update ACHOU uma versão nova mas falhou em baixar/aplicar (comum em app sem
+// assinatura: o Defender barra o instalador), mostra um aviso gentil com botão pra baixar
+// manualmente — em vez de deixar o erro cru do Windows aparecer. 1× por sessão.
+function showUpdateFallbackDialog() {
+  if (_updateErrorShown) return;
+  _updateErrorShown = true;
+  try {
+    const win = (mainWindow && !mainWindow.isDestroyed()) ? mainWindow : null;
+    const opts = {
+      type: 'info',
+      title: 'Atualização do Meu Cuidado',
+      message: 'Tem uma versão nova, mas não consegui instalar sozinho aqui.',
+      detail: 'Seu histórico está seguro. Toque em "Baixar a nova versão" — ela instala por cima, sem perder nada. Feche o Meu Cuidado antes de rodar o instalador. Se o Windows avisar, escolha "Mais informações → Executar assim mesmo".',
+      buttons: ['Baixar a nova versão', 'Depois'],
+      defaultId: 0,
+      cancelId: 1,
+      noLink: true,
+    };
+    const p = win ? dialog.showMessageBox(win, opts) : dialog.showMessageBox(opts);
+    p.then((r) => { if (r && r.response === 0) shell.openExternal(RELEASES_URL); }).catch(() => {});
+  } catch (e) { console.warn('[update] dialog falhou:', e.message); }
+}
 function setupAutoUpdater() {
   if (!app.isPackaged) return;
   try {
     autoUpdater.autoDownload = true;
-    autoUpdater.on('update-available', (info) => console.log('[update] disponível:', info.version));
+    autoUpdater.on('update-available', (info) => { _updateFound = true; console.log('[update] disponível:', info.version); });
     autoUpdater.on('update-not-available', () => console.log('[update] já na última versão'));
-    autoUpdater.on('error', (err) => console.warn('[update] erro:', (err && err.message) || err));
+    autoUpdater.on('error', (err) => {
+      console.warn('[update] erro:', (err && err.message) || err);
+      // só incomoda se REALMENTE havia atualização (evita alarme quando é só rede/offline no check)
+      if (_updateFound) showUpdateFallbackDialog();
+    });
     autoUpdater.on('update-downloaded', (info) => {
       console.log('[update] baixada:', info.version);
       try { new Notification({ title: 'Meu Cuidado atualizado ✨', body: 'Uma versão nova está pronta — vai valer quando você reabrir.' }).show(); } catch (e) {}
