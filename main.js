@@ -444,7 +444,19 @@ function buildSnapshot(state) {
     doneToday: (s.xpCredits && Array.isArray(s.xpCredits.keys)) ? { day: s.xpCredits.day || '', keys: s.xpCredits.keys } : { day: '', keys: [] },
     water: wlog[_dayKeyLocal()] || 0,
     waterGoalMl: (s.water && s.water.goalMl) || 2000,
+    reminders: _slimReminders(s.reminders),
+    tz: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Sao_Paulo'; } catch (e) { return 'America/Sao_Paulo'; } })(),
   };
+}
+
+// só o que o celular/cron precisa: agua + remedio (enabled + horários)
+function _slimReminders(rem) {
+  const r = rem || {};
+  const pick = (x) => ({
+    enabled: !!(x && x.enabled),
+    times: (x && Array.isArray(x.times)) ? x.times.slice() : [],
+  });
+  return { agua: pick(r.agua), remedio: pick(r.remedio) };
 }
 function _ghReq(cfg, method, apiPath, bodyObj) {
   return new Promise((resolve, reject) => {

@@ -1,7 +1,7 @@
 {
   "name": "meu-cuidado",
   "productName": "Meu Cuidado",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Companheiro de autocuidado",
   "main": "main.js",
   "author": "Lucas Arrais",
