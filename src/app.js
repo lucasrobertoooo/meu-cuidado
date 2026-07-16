@@ -1220,6 +1220,7 @@ function _pulseBlob() {
 const CARE_XP = 15;
 const DIA_REDONDO_N = 5;    // nº de hábitos no dia pra ganhar o bônus
 const DIA_REDONDO_XP = 25;
+const TREINO_XP = 30;       // treino é esforço maior; XP próprio 1×/dia (fora do contador de dia-redondo)
 async function awardHabit(key, srcEl) {
   const today = dayKey();
   const done = (state.xpCredits && state.xpCredits.day === today) ? (state.xpCredits.keys || []) : [];
@@ -6061,6 +6062,14 @@ async function openSettings() {
 }
 
 /* ---------- Treino (espelho do Meu Treino via sync) ---------- */
+// Concluir um treino no dia dá XP pra criatura (1×/dia, fora do contador de dia-redondo).
+async function awardTreinoOnce() {
+  const today = dayKey();
+  if (state.treinoXpDate === today) return; // já premiou hoje
+  state = await window.jardim.state.patch({ treinoXpDate: today });
+  await award(TREINO_XP, null);
+  try { window.jardim.notify('Treino concluído! 💪', 'Sua criatura ganhou força com você.'); } catch (e) {}
+}
 async function renderTreino() {
   const card = $('treinoCard'); if (!card) return;
   let st = null;
@@ -6069,6 +6078,7 @@ async function renderTreino() {
   const today = new Date().toLocaleDateString('sv-SE');
   const fresh = st.ts && (new Date(st.ts).toLocaleDateString('sv-SE') === today);
   const done = fresh && !!st.doneToday;
+  if (done) { try { await awardTreinoOnce(); } catch (e) {} }
   card.style.display = '';
   card.innerHTML = `
     <div class="card-head">
