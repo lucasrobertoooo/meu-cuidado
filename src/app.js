@@ -1238,6 +1238,7 @@ async function applyInboxEvent(ev) {
   if (ev.id && seen.includes(ev.id)) return true; // já apliquei antes
   try {
     if (ev.habit === 'agua') await addWaterOne();
+    else if (ev.habit === 'cafe') { const cfg = state.negativeLimits && state.negativeLimits.caffeine; if (cfg) await addNegLimitDose('caffeine', cfg.defaultPresetId || (cfg.presets && cfg.presets[0] && cfg.presets[0].id)); }
     else await awardHabit(ev.habit); // remedio/pilula/leitura/mobi/atencao (no-op se já feito hoje)
   } catch (e) { console.warn('[inbox] aplicar falhou', ev, e); return false; }
   if (ev.id) {

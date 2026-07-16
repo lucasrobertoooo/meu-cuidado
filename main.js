@@ -458,6 +458,7 @@ function buildSnapshot(state) {
     cafe: caf.enabled === false ? null : { doses: cafDoses, limit: caf.dailyLimit || 3, streak: caf.streakUnderLimit || 0 },
     streaks: { pilula: stt.pilulaStreak || 0, remedio: med.streakDays || 0 },
     identity: s.identity || '',
+    cycle: _slimCycle(s.cycle),
     reminders: _slimReminders(s.reminders),
     tz: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Sao_Paulo'; } catch (e) { return 'America/Sao_Paulo'; } })(),
   };
@@ -471,6 +472,20 @@ function _slimReminders(rem) {
     times: (x && Array.isArray(x.times)) ? x.times.slice() : [],
   });
   return { agua: pick(r.agua), remedio: pick(r.remedio) };
+}
+// ciclo: fluxo dos últimos 7 dias + hoje (ela usa DIU; é registro de fluxo, não contagem de dias)
+function _slimCycle(cyc) {
+  cyc = cyc || {};
+  if (cyc.enabled === false) return null;
+  const ent = cyc.entries || {};
+  const flows = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(); d.setDate(d.getDate() - i);
+    const dk = d.toLocaleDateString('sv-SE');
+    flows.push((ent[dk] && ent[dk].flow) || 0);
+  }
+  const today = _dayKeyLocal();
+  return { flows, today: (ent[today] && ent[today].flow) || 0, logged: !!ent[today] };
 }
 function _ghReq(cfg, method, apiPath, bodyObj) {
   return new Promise((resolve, reject) => {
