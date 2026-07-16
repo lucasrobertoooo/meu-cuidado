@@ -459,6 +459,9 @@ function buildSnapshot(state) {
     streaks: { pilula: stt.pilulaStreak || 0, remedio: med.streakDays || 0 },
     identity: s.identity || '',
     cycle: _slimCycle(s.cycle),
+    priorities: (s.intents || []).map(it => ({ id: it.id || ('p' + (it.createdAt || '')), text: it.text || '', done: !!it.done })),
+    notes: (((s.notes && s.notes.items) || []).slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 50))
+      .map(n => ({ id: n.id, title: n.title || '', body: n.body || '', updatedAt: n.updatedAt || n.createdAt || 0 })),
     reminders: _slimReminders(s.reminders),
     tz: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Sao_Paulo'; } catch (e) { return 'America/Sao_Paulo'; } })(),
   };

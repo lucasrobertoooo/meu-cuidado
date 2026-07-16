@@ -1233,19 +1233,46 @@ async function awardHabit(key, srcEl) {
 
 // Check-in vindo do celular (inbox). Aplica pelo MESMO caminho da UI (idempotente),
 // com dedupe por id pra nunca contar duas vezes. Devolve true se pode ser deletado do inbox.
+const _priKey = (it) => it.id || ('p' + (it.createdAt || ''));
 async function applyInboxEvent(ev) {
-  if (!ev || ev.type !== 'checkin' || !ev.habit) return true; // inválido → deixa deletar
+  if (!ev || !ev.id) return true; // inválido → deixa deletar
   const seen = (state.sync && state.sync.consumedIds) || [];
-  if (ev.id && seen.includes(ev.id)) return true; // já apliquei antes
+  if (seen.includes(ev.id)) return true; // já apliquei antes
   try {
-    if (ev.habit === 'agua') await addWaterOne();
-    else if (ev.habit === 'cafe') { const cfg = state.negativeLimits && state.negativeLimits.caffeine; if (cfg) await addNegLimitDose('caffeine', cfg.defaultPresetId || (cfg.presets && cfg.presets[0] && cfg.presets[0].id)); }
-    else await awardHabit(ev.habit); // remedio/pilula/leitura/mobi/atencao (no-op se já feito hoje)
+    if (ev.type === 'checkin' && ev.habit) {
+      if (ev.habit === 'agua') await addWaterOne();
+      else if (ev.habit === 'cafe') { const cfg = state.negativeLimits && state.negativeLimits.caffeine; if (cfg) await addNegLimitDose('caffeine', cfg.defaultPresetId || (cfg.presets && cfg.presets[0] && cfg.presets[0].id)); }
+      else await awardHabit(ev.habit); // remedio/pilula/leitura/mobi/atencao (no-op se já feito hoje)
+    } else if (ev.type === 'priority') {
+      const intents = [...(state.intents || [])];
+      if (ev.action === 'add') {
+        if (!intents.some(x => _priKey(x) === ev.pid)) intents.push({ id: ev.pid, text: (ev.text || '').slice(0, 240), done: false, createdAt: ev.ts || Date.now() });
+        state = await window.jardim.state.patch({ intents });
+      } else if (ev.action === 'toggle') {
+        const it = intents.find(x => _priKey(x) === ev.pid);
+        if (it) { const was = !!it.done; it.done = (ev.done != null ? !!ev.done : !was); state = await window.jardim.state.patch({ intents }); if (!was && it.done) await awardHabit('prioridade'); }
+      } else if (ev.action === 'del') {
+        const i = intents.findIndex(x => _priKey(x) === ev.pid);
+        if (i >= 0) { intents.splice(i, 1); state = await window.jardim.state.patch({ intents }); }
+      }
+      try { renderPrioridades(); } catch (e) {}
+    } else if (ev.type === 'note') {
+      const items = [...((state.notes && state.notes.items) || [])];
+      if (ev.action === 'save') {
+        const now = ev.ts || Date.now(), up = ev.updatedAt || now;
+        const idx = items.findIndex(n => n.id === ev.nid);
+        if (idx >= 0) { if (up >= (items[idx].updatedAt || 0)) items[idx] = { ...items[idx], title: (ev.title || '').slice(0, 200), body: (ev.body || '').slice(0, 20000), updatedAt: up }; }
+        else items.push({ id: ev.nid, title: (ev.title || '').slice(0, 200), body: (ev.body || '').slice(0, 20000), tags: [], createdAt: now, updatedAt: up });
+        state = await window.jardim.state.patch({ notes: { ...(state.notes || {}), items } });
+      } else if (ev.action === 'del') {
+        const i = items.findIndex(n => n.id === ev.nid);
+        if (i >= 0) { items.splice(i, 1); state = await window.jardim.state.patch({ notes: { ...(state.notes || {}), items } }); }
+      }
+      try { renderNotes(); } catch (e) {}
+    } else { return true; } // tipo desconhecido → deleta
   } catch (e) { console.warn('[inbox] aplicar falhou', ev, e); return false; }
-  if (ev.id) {
-    const ids = [...seen, ev.id].slice(-300);
-    state = await window.jardim.state.patch({ sync: { ...(state.sync || {}), consumedIds: ids } });
-  }
+  const ids = [...seen, ev.id].slice(-400);
+  state = await window.jardim.state.patch({ sync: { ...(state.sync || {}), consumedIds: ids } });
   return true;
 }
 async function _handleInboxBatch(events) {
@@ -2166,7 +2193,7 @@ async function addPriority(text) {
   if (!text) return;
   const intents = state.intents || [];
   // Sem limite de prioridades (e sem alert() nativo, que travava a janela frameless).
-  intents.push({ text, done: false, createdAt: Date.now() });
+  intents.push({ id: 'p' + Date.now() + Math.random().toString(36).slice(2, 5), text, done: false, createdAt: Date.now() });
   state = await window.jardim.state.patch({ intents });
   renderPrioridades();
 }
