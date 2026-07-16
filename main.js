@@ -435,15 +435,29 @@ function buildSnapshot(state) {
   const s = state || {};
   const g = s.gamification || {};
   const wlog = (s.water && s.water.log) || {};
+  const day = _dayKeyLocal();
+  // água em copos + meta em copos
+  const wUnitMl = (s.water && s.water.unitMl) || 250;
+  const wGoalMl = (s.water && s.water.goalMl) || 2000;
+  // café hoje (dose inversa: bom é ficar no limite)
+  const caf = (s.negativeLimits && s.negativeLimits.caffeine) || {};
+  const cafLog = (caf.log && caf.log[day]) || [];
+  const cafDoses = Array.isArray(cafLog) ? cafLog.reduce((a, e) => a + ((e && e.doses) || 1), 0) : 0;
+  const stt = s.stats || {};
+  const med = s.medication || {};
   return {
     v: 1,
     ts: Date.now(),
     xp: s.xp || 0,
-    careDays: (g.careDays != null ? g.careDays : ((s.stats && s.stats.careDays) || 0)),
+    careDays: (g.careDays != null ? g.careDays : (stt.careDays || 0)),
     creatureNames: s.creatureNames || {},
     doneToday: (s.xpCredits && Array.isArray(s.xpCredits.keys)) ? { day: s.xpCredits.day || '', keys: s.xpCredits.keys } : { day: '', keys: [] },
-    water: wlog[_dayKeyLocal()] || 0,
-    waterGoalMl: (s.water && s.water.goalMl) || 2000,
+    water: wlog[day] || 0,
+    waterGoalMl: wGoalMl,
+    waterGoalUnits: Math.max(1, Math.round(wGoalMl / wUnitMl)),
+    cafe: caf.enabled === false ? null : { doses: cafDoses, limit: caf.dailyLimit || 3, streak: caf.streakUnderLimit || 0 },
+    streaks: { pilula: stt.pilulaStreak || 0, remedio: med.streakDays || 0 },
+    identity: s.identity || '',
     reminders: _slimReminders(s.reminders),
     tz: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Sao_Paulo'; } catch (e) { return 'America/Sao_Paulo'; } })(),
   };
