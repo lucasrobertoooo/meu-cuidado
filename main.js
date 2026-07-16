@@ -531,6 +531,61 @@ async function readTreinoStatus(force) {
 ipcMain.handle('sync:getTreinoStatus', async () => { try { return await readTreinoStatus(); } catch (e) { return null; } });
 ipcMain.handle('sync:openTreino', () => { try { shell.openExternal(MEU_TREINO_URL); return true; } catch (e) { return false; } });
 
+/* ---- Inbox: check-ins do celular voltam pro Windows (fonte da verdade) ----
+ * Cada evento é um arquivo em inbox/. O main lista/lê, entrega ao renderer (que
+ * aplica pelo caminho real: addWaterOne/awardHabit, idempotente), e deleta os
+ * arquivos consumidos. */
+let _inboxTimer = null, _inboxBusy = false, _inboxMeta = {};
+async function _deleteInboxFile(cfg, name, sha) {
+  try {
+    await _ghReq(cfg, 'DELETE', '/repos/' + cfg.owner + '/' + cfg.repo + '/contents/inbox/' + encodeURIComponent(name),
+      { message: 'inbox consumido ' + name, sha, branch: cfg.branch || 'main' });
+  } catch (_) {}
+}
+async function pollInbox() {
+  if (_inboxBusy) return;
+  _inboxBusy = true;
+  try {
+    const cfg = _syncCfg(loadState());
+    if (!cfg) return;
+    const list = await _ghReq(cfg, 'GET', '/repos/' + cfg.owner + '/' + cfg.repo + '/contents/inbox?ref=' + (cfg.branch || 'main'));
+    if (list.status !== 200 || !Array.isArray(list.json)) return; // 404 = pasta não existe ainda = nada
+    const files = list.json.filter(f => f && f.type === 'file' && /\.json$/i.test(f.name));
+    if (!files.length) return;
+    const events = [];
+    _inboxMeta = {};
+    for (const f of files) {
+      const ev = await _ghGetJson(cfg, 'inbox/' + f.name);
+      if (ev && ev.id && ev.type === 'checkin' && ev.habit) {
+        _inboxMeta[ev.id] = { name: f.name, sha: f.sha };
+        events.push(ev);
+      } else {
+        await _deleteInboxFile(cfg, f.name, f.sha); // arquivo inválido: descarta
+      }
+    }
+    if (events.length && mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('inbox:events', events);
+    }
+  } catch (e) { console.warn('[inbox] poll falhou (não bloqueia):', e.message); }
+  finally { _inboxBusy = false; }
+}
+function startInboxPolling() {
+  if (_inboxTimer) return;
+  setTimeout(pollInbox, 4000); // logo após abrir
+  _inboxTimer = setInterval(pollInbox, 30000);
+}
+// renderer confirma quais ids aplicou → deleta os arquivos e republica o snapshot
+ipcMain.handle('inbox:consumed', async (_e, ids) => {
+  const cfg = _syncCfg(loadState());
+  if (!cfg) return false;
+  for (const id of (ids || [])) {
+    const m = _inboxMeta[id];
+    if (m) { await _deleteInboxFile(cfg, m.name, m.sha); delete _inboxMeta[id]; }
+  }
+  try { _lastSnapHash = ''; _publishSnapshotNow(loadState()); } catch (_) {}
+  return true;
+});
+
 /* ============================================================
  * Window + Tray
  * ============================================================ */
@@ -1352,6 +1407,7 @@ if (!gotLock) {
     createTray();
     setupAutoLaunch();
     startScheduler();
+    startInboxPolling();
     registerGlobalShortcuts();
     setupAutoUpdater();
 

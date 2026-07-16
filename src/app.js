@@ -1230,6 +1230,31 @@ async function awardHabit(key, srcEl) {
   if (keys.length === DIA_REDONDO_N) await award(DIA_REDONDO_XP, srcEl); // dia redondo 🎉
 }
 
+// Check-in vindo do celular (inbox). Aplica pelo MESMO caminho da UI (idempotente),
+// com dedupe por id pra nunca contar duas vezes. Devolve true se pode ser deletado do inbox.
+async function applyInboxEvent(ev) {
+  if (!ev || ev.type !== 'checkin' || !ev.habit) return true; // inválido → deixa deletar
+  const seen = (state.sync && state.sync.consumedIds) || [];
+  if (ev.id && seen.includes(ev.id)) return true; // já apliquei antes
+  try {
+    if (ev.habit === 'agua') await addWaterOne();
+    else await awardHabit(ev.habit); // remedio/pilula/leitura/mobi/atencao (no-op se já feito hoje)
+  } catch (e) { console.warn('[inbox] aplicar falhou', ev, e); return false; }
+  if (ev.id) {
+    const ids = [...seen, ev.id].slice(-300);
+    state = await window.jardim.state.patch({ sync: { ...(state.sync || {}), consumedIds: ids } });
+  }
+  return true;
+}
+async function _handleInboxBatch(events) {
+  const applied = [];
+  for (const ev of (events || [])) { if (await applyInboxEvent(ev)) applied.push(ev.id); }
+  if (applied.length) {
+    try { await refreshAll(); } catch (_) {}
+    try { await window.jardim.sync.consumeInbox(applied.filter(Boolean)); } catch (_) {}
+  }
+}
+
 function _stageKey(st) { const t = _creatureTier(st); return t.asset + (t.glow || ''); }
 async function award(amount, srcEl) {
   if (amount > 0) _lastCareTs = Date.now();
@@ -6130,6 +6155,9 @@ async function init() {
   const audioUnlocker = () => { unlockAudioContext(); };
   document.addEventListener('click', audioUnlocker, { once: true, capture: true });
   document.addEventListener('keydown', audioUnlocker, { once: true, capture: true });
+
+  // Check-ins vindos do celular (inbox) → aplica pelo caminho real
+  try { if (window.jardim.sync && window.jardim.sync.onInbox) window.jardim.sync.onInbox(_handleInboxBatch); } catch (_) {}
 
   // Registra cedo pra capturar reminder:fired mesmo se chegar antes do refreshAll
   window.jardim.reminders.onFired(async ({ id }) => {
