@@ -43,7 +43,22 @@ function setupAutoUpdater() {
     });
     autoUpdater.on('update-downloaded', (info) => {
       console.log('[update] baixada:', info.version);
-      try { new Notification({ title: 'Meu Cuidado atualizado ✨', body: 'Uma versão nova está pronta — vai valer quando você reabrir.' }).show(); } catch (e) {}
+      // O app esconde na bandeja ao fechar (não "sai"), então o update baixado nunca era
+      // aplicado sozinho. Agora oferece reiniciar na hora → aplica de verdade. Se disser "Depois",
+      // vale no próximo Sair de verdade (autoInstallOnAppQuit).
+      try {
+        const win = (mainWindow && !mainWindow.isDestroyed()) ? mainWindow : null;
+        const opts = {
+          type: 'info', title: 'Meu Cuidado — nova versão ✨',
+          message: 'Baixei uma atualização.',
+          detail: 'Reiniciar agora pra aplicar? Leva uns segundos e o app abre de novo sozinho — seu histórico fica intacto.',
+          buttons: ['Reiniciar agora', 'Depois'], defaultId: 0, cancelId: 1, noLink: true,
+        };
+        const p = win ? dialog.showMessageBox(win, opts) : dialog.showMessageBox(opts);
+        p.then((r) => { if (r && r.response === 0) { quitting = true; setImmediate(() => { try { autoUpdater.quitAndInstall(); } catch (e) {} }); } }).catch(() => {});
+      } catch (e) {
+        try { new Notification({ title: 'Meu Cuidado atualizado ✨', body: 'Feche pela bandeja (Sair) e reabra pra aplicar a nova versão.' }).show(); } catch (_) {}
+      }
     });
     autoUpdater.checkForUpdatesAndNotify();
     setInterval(() => { try { autoUpdater.checkForUpdates(); } catch (e) {} }, 3 * 60 * 60 * 1000);
