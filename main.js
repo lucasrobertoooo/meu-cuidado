@@ -555,18 +555,20 @@ function schedulePublishSnapshot(state) {
   if (_snapTimer) return;
   const run = () => { _snapTimer = null; const st = _snapPending; _snapPending = null; _publishSnapshotNow(st); };
   const since = Date.now() - _lastSnapPush;
-  if (since >= 20000) run(); else _snapTimer = setTimeout(run, 20000 - since);
+  if (since >= 10000) run(); else _snapTimer = setTimeout(run, 10000 - since);
 }
 async function _publishSnapshotNow(state) {
   const cfg = _syncCfg(state);
   if (!cfg) return; // sem PAT/repo → no-op silencioso
   const snap = buildSnapshot(state);
   const body = JSON.stringify(snap);
-  const hash = body.length + '|' + snap.xp + '|' + snap.careDays + '|' + snap.water + '|' + (snap.doneToday.keys || []).join(',');
-  if (hash === _lastSnapHash) return; // nada mudou
+  // compara o corpo INTEIRO (menos o ts) — assim qualquer mudança (prioridade, nota, café,
+  // ciclo, horários) republica, não só xp/água/doneToday.
+  const sig = body.replace(/"ts":\d+,?/, '');
+  if (sig === _lastSnapHash) return; // nada mudou de fato
   try {
     await _ghPutFile(cfg, 'snapshot.json', body);
-    _lastSnapPush = Date.now(); _lastSnapHash = hash;
+    _lastSnapPush = Date.now(); _lastSnapHash = sig;
   } catch (e) { console.error('[sync] publish falhou (não bloqueia):', e.message); }
 }
 // IPC de teste: força um publish agora (pra validar o canal)
@@ -616,7 +618,12 @@ async function pollInbox() {
     _inboxMeta = {};
     for (const f of files) {
       const ev = await _ghGetJson(cfg, 'inbox/' + f.name);
-      if (ev && ev.id && ev.type === 'checkin' && ev.habit) {
+      const valid = ev && ev.id && (
+        (ev.type === 'checkin' && ev.habit) ||
+        (ev.type === 'priority' && ev.action && ev.pid) ||
+        (ev.type === 'note' && ev.action && ev.nid)
+      );
+      if (valid) {
         _inboxMeta[ev.id] = { name: f.name, sha: f.sha };
         events.push(ev);
       } else {
@@ -631,8 +638,8 @@ async function pollInbox() {
 }
 function startInboxPolling() {
   if (_inboxTimer) return;
-  setTimeout(pollInbox, 4000); // logo após abrir
-  _inboxTimer = setInterval(pollInbox, 30000);
+  setTimeout(pollInbox, 3000); // logo após abrir
+  _inboxTimer = setInterval(pollInbox, 12000); // mais responsivo (era 30s)
 }
 // renderer confirma quais ids aplicou → deleta os arquivos e republica o snapshot
 ipcMain.handle('inbox:consumed', async (_e, ids) => {
