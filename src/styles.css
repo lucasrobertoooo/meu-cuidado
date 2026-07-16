@@ -620,24 +620,9 @@ body.mini .wrap {
   align-items: center;
   justify-content: center;
 }
-body.mini .bar,
-body.mini .greet,
-body.mini .momento,
-body.mini .levelrow,
-body.mini .garden,
-body.mini .carregar-card,
-body.mini .water-card,
-body.mini .reading-card,
-body.mini .actioncard,
-body.mini .actiongrid,
-body.mini .actionrow,
-body.mini .notes-card,
-body.mini #negativeLimitsHost,
-body.mini #cardPrioridades,
-body.mini #remindersCard,
-body.mini #cycleCard,
-body.mini .ach-showcase,
-body.mini .bottom-note,
+/* Mini = só a bolha. Esconde TUDO dentro do .wrap menos o #miniView (robusto: cards
+   novos não vazam mais). O header também é filho do .wrap → some no mini. */
+body.mini .wrap > *:not(#miniView),
 body.mini .remedio-banner {
   display: none !important;
 }

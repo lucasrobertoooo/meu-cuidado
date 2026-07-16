@@ -1240,9 +1240,14 @@ async function applyInboxEvent(ev) {
   if (seen.includes(ev.id)) return true; // já apliquei antes
   try {
     if (ev.type === 'checkin' && ev.habit) {
-      if (ev.habit === 'agua') await addWaterOne();
-      else if (ev.habit === 'cafe') { const cfg = state.negativeLimits && state.negativeLimits.caffeine; if (cfg) await addNegLimitDose('caffeine', cfg.defaultPresetId || (cfg.presets && cfg.presets[0] && cfg.presets[0].id)); }
-      else await awardHabit(ev.habit); // remedio/pilula/leitura/mobi/atencao (no-op se já feito hoje)
+      // Roteia pelo HANDLER REAL de cada hábito (não só awardHabit) pra o streak/dias-de-cuidado
+      // avançarem igual quando marca no PC. Todos idempotentes por dia.
+      const h = ev.habit;
+      if (h === 'agua') await addWaterOne();
+      else if (h === 'cafe') { const cfg = state.negativeLimits && state.negativeLimits.caffeine; if (cfg) await addNegLimitDose('caffeine', cfg.defaultPresetId || (cfg.presets && cfg.presets[0] && cfg.presets[0].id)); }
+      else if (h === 'remedio') await recordMedicationTaken();                                   // log + streakDays + careDays (idempotente)
+      else if (h === 'pilula') { if (state.pilulaTakenDate !== dayKey()) await takePilulaFromSpeech(); } // streak da pílula (guarda p/ não resetar se repetir)
+      else { await awardHabit(h); await recordActionDay(); }                                     // mobi/leitura/atencao: XP + dias de cuidado
     } else if (ev.type === 'priority') {
       const intents = [...(state.intents || [])];
       if (ev.action === 'add') {

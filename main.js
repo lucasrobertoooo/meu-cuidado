@@ -754,7 +754,7 @@ function createWindow() {
       sandbox: true
     }
   });
-  if (wantsAlwaysTop) mainWindow.setAlwaysOnTop(true, 'floating');
+  if (wantsAlwaysTop) mainWindow.setAlwaysOnTop(true, 'screen-saver');
 
   if (isMini) {
     mainWindow.setMinimumSize(MINI_SIZE.w, MINI_SIZE.h);
@@ -833,13 +833,13 @@ function applyWindowMode(mode) {
     mainWindow.setMaximumSize(MINI_SIZE.w, MINI_SIZE.h);
     applyAnchoredBounds(cur.anchor || 'tr', cur.anchorOffset || { x: 30, y: 30 }, MINI_SIZE.w, MINI_SIZE.h);
     mainWindow.setResizable(false);
-    mainWindow.setAlwaysOnTop(true, 'floating');
+    mainWindow.setAlwaysOnTop(true, 'screen-saver');
   } else {
     mainWindow.setResizable(true);
     // Importante: limpar min/max do mini ANTES de aplicar normais (Win sticky bounds)
     mainWindow.setMinimumSize(NORMAL_BOUNDS.minW, NORMAL_BOUNDS.minH);
     mainWindow.setMaximumSize(NORMAL_BOUNDS.maxW, NORMAL_BOUNDS.maxH);
-    if (cur.alwaysOnTopUser) mainWindow.setAlwaysOnTop(true, 'floating');
+    if (cur.alwaysOnTopUser) mainWindow.setAlwaysOnTop(true, 'screen-saver');
     else mainWindow.setAlwaysOnTop(false);
     const sz = clampNormalSize(cur.normalSize);
     if (!cur.normalSize || cur.normalSize.w !== sz.w || cur.normalSize.h !== sz.h) {
@@ -1040,7 +1040,7 @@ function fireReminderNotif(r, id, currentState) {
         try {
           mainWindow.flashFrame(true);
           const wasOnTop = mainWindow.isAlwaysOnTop();
-          mainWindow.setAlwaysOnTop(true, 'floating');
+          mainWindow.setAlwaysOnTop(true, 'screen-saver');
           setTimeout(() => {
             if (!mainWindow || mainWindow.isDestroyed()) return;
             mainWindow.flashFrame(false);
@@ -1305,12 +1305,9 @@ ipcMain.handle('window:setAlwaysOnTop', (_e, val) => {
   cur.alwaysOnTopUser = !!val;
   saveState(cur);
   if (mainWindow && !mainWindow.isDestroyed()) {
-    if (cur.uiMode === 'mini') {
-      mainWindow.setAlwaysOnTop(true, 'floating');
-    } else {
-      if (val) mainWindow.setAlwaysOnTop(true, 'floating');
-      else mainWindow.setAlwaysOnTop(false);
-    }
+    const on = !!val || cur.uiMode === 'mini';
+    mainWindow.setAlwaysOnTop(on, 'screen-saver');
+    if (on) mainWindow.moveTop(); // traz pra frente na hora (Windows às vezes não sobe sozinho)
   }
   return !!val;
 });
