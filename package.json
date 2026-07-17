@@ -1,7 +1,7 @@
 {
   "name": "meu-cuidado",
   "productName": "Meu Cuidado",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Companheiro de autocuidado",
   "main": "main.js",
   "author": "Lucas Arrais",
@@ -80,6 +80,7 @@
     }
   },
   "dependencies": {
-    "electron-updater": "^6.8.9"
+    "electron-updater": "^6.8.9",
+    "web-push": "^3.6.7"
   }
 }

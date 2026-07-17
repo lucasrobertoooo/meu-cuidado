@@ -2,6 +2,7 @@ const { app, BrowserWindow, Tray, Menu, Notification, ipcMain, nativeImage, glob
 const path = require('path');
 const fs = require('fs');
 const { autoUpdater } = require('electron-updater');
+const webpush = require('web-push');
 const https = require('https');
 
 // Auto-update via GitHub Releases: checa ao abrir, baixa em background e instala ao fechar.
@@ -494,7 +495,7 @@ function buildSnapshot(state) {
     xp: s.xp || 0,
     careDays: (g.careDays != null ? g.careDays : (stt.careDays || 0)),
     creatureNames: s.creatureNames || {},
-    doneToday: (s.xpCredits && Array.isArray(s.xpCredits.keys)) ? { day: s.xpCredits.day || '', keys: s.xpCredits.keys } : { day: '', keys: [] },
+    doneToday: (s.xpCredits && s.xpCredits.day === day && Array.isArray(s.xpCredits.keys)) ? { day, keys: s.xpCredits.keys } : { day, keys: [] },
     water: wlog[day] || 0,
     waterGoalMl: wGoalMl,
     waterGoalUnits: Math.max(1, Math.round(wGoalMl / wUnitMl)),
@@ -596,6 +597,42 @@ async function _ghGetJson(cfg, file) {
     if (r.status === 200 && r.json && r.json.content) { return JSON.parse(Buffer.from(r.json.content, 'base64').toString('utf8')); }
   } catch (_) {}
   return null;
+}
+/* ---- Push pro celular: o PRÓPRIO Windows envia (quando ligado) na hora do lembrete ----
+ * O celular dela não suporta agendamento local (TimestampTrigger), e o cron do GitHub é lento
+ * demais. Então o scheduler preciso do Windows dispara o Web Push direto. Chaves VAPID + inscrições
+ * ficam no repo PRIVADO de sync (lidas via PAT). */
+let _vapidCache = null;
+const PUSH_FRASES = {
+  agua: ['Bebe água, humana. Tua criatura cuida melhor de quem se cuida.', 'Um gole agora. As sombras aprovam a hidratação.', 'Psiu… água. Teu cérebro sussurra obrigada.', 'Hora do golinho. Eu vejo tudo — até a sede.'],
+  remedio: ['Hora do remédio. Não me faça usar meus poderes sombrios pra lembrar de novo.', 'Teu feitiço diário te espera. Toma o remédio — eu fico de olho.', 'Está na hora do remédio. Obedece a criatura fofa.', 'Remédio agora. Você sã = eu feliz nas sombras.']
+};
+async function _getVapid(cfg) {
+  if (_vapidCache) return _vapidCache;
+  const v = await _ghGetJson(cfg, 'vapid.json');
+  if (v && v.publicKey && v.privateKey) _vapidCache = v;
+  return _vapidCache;
+}
+async function sendPhonePush(kind) {
+  try {
+    const cfg = _syncCfg(loadState());
+    if (!cfg) return;
+    const v = await _getVapid(cfg);
+    if (!v) { console.warn('[push] sem VAPID'); return; }
+    const subs = await _ghGetJson(cfg, 'push-subs.json');
+    if (!Array.isArray(subs) || !subs.length) { console.log('[push] sem inscrições'); return; }
+    webpush.setVapidDetails(v.subject || 'mailto:app@meucuidado', v.publicKey, v.privateKey);
+    const pool = PUSH_FRASES[kind] || [''];
+    const body = pool[Math.floor(Date.now() / 60000) % pool.length];
+    const title = kind === 'agua' ? '💧 Hora da água' : '💊 Remédio';
+    const payload = JSON.stringify({ title, body, tag: 'mc-' + kind, url: './' });
+    let sent = 0;
+    for (const sub of subs) {
+      try { await webpush.sendNotification(sub, payload, { TTL: 3600, urgency: 'high' }); sent++; }
+      catch (e) { console.warn('[push] falha', e && e.statusCode); }
+    }
+    console.log('[push] enviado', kind, '→', sent, 'de', subs.length);
+  } catch (e) { console.warn('[push] erro (não bloqueia):', e.message); }
 }
 async function readTreinoStatus(force) {
   const cfg = _syncCfg(loadState()); if (!cfg) return null;
@@ -1013,6 +1050,9 @@ function fireReminderNotif(r, id, currentState) {
   } catch (e) {
     console.error('[reminder] threw', r.label, e);
   }
+
+  // Espelha no celular dela: o PRÓPRIO PC envia o Web Push (só pros críticos água/remédio).
+  if (id === 'agua' || id === 'remedio') sendPhonePush(id);
 
   // Auto-foco do widget pra lembretes "críticos" (água e remédio)
   const s = currentState || loadState();
