@@ -1306,6 +1306,11 @@ async function applyInboxEvent(ev) {
       const log = sc.log[today] = sc.log[today] || {};
       if (!log[ev.routine]) { log[ev.routine] = true; state = await window.jardim.state.patch({ skincare: sc }); await awardHabit('skincare_' + ev.routine); await recordActionDay(); }
       try { renderSkincare(); } catch (e) {}
+    } else if (ev.type === 'finpay' && ev.rowId) {
+      const target = ev.paid ? 'Pago' : 'Previsto';
+      const rows = finRows().map(r => r.id === ev.rowId ? { ...r, status: target } : r);
+      await finPatch(rows);
+      try { renderFinanceiro(); if (document.getElementById('finFull') && document.getElementById('finFull').classList.contains('show')) renderFinFull(); } catch (e) {}
     } else { return true; } // tipo desconhecido → deleta
   } catch (e) { console.warn('[inbox] aplicar falhou', ev, e); return false; }
   const ids = [...seen, ev.id].slice(-400);

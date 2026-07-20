@@ -504,6 +504,7 @@ function buildSnapshot(state) {
     identity: s.identity || '',
     cycle: _slimCycle(s.cycle),
     skincare: _slimSkincare(s.skincare, day),
+    financeiro: _slimFin(s.financeiro, day),
     priorities: (s.intents || []).map(it => ({ id: it.id || ('p' + (it.createdAt || '')), text: it.text || '', done: !!it.done })),
     notes: (((s.notes && s.notes.items) || []).slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 50))
       .map(n => ({ id: n.id, title: n.title || '', body: n.body || '', updatedAt: n.updatedAt || n.createdAt || 0 })),
@@ -541,6 +542,15 @@ function _slimSkincare(sk, day) {
   const slim = (arr) => (arr || []).map(x => ({ t: x.type || 'custom', n: x.title || '', p: x.product || '' }));
   const log = (sk.log && sk.log[day]) || {};
   return { am: slim(sk.am), pm: slim(sk.pm), done: { am: !!log.am, pm: !!log.pm } };
+}
+// financeiro: só o mês corrente (linhas + resumo) pro celular ver/marcar pago
+function _slimFin(fin, day) {
+  if (!fin || !Array.isArray(fin.rows)) return null;
+  const mes = String(day).slice(0, 7); // 'YYYY-MM'
+  const rows = fin.rows.filter(r => r.mes === mes).map(r => ({ id: r.id, cat: r.cat, label: r.label || '', valor: Number(r.valor) || 0, status: r.status || 'Previsto', venc: r.venc || null }));
+  let tenho = 0, receber = 0, previsto = 0;
+  for (const r of rows) { const v = r.valor; if (r.cat === 'Tenho') tenho += v; else if (r.cat === 'Receber') receber += v; else previsto += v; }
+  return { mes, rows, sum: { tenho, receber, previsto, sobra: tenho + receber - previsto } };
 }
 function _ghReq(cfg, method, apiPath, bodyObj) {
   return new Promise((resolve, reject) => {
@@ -682,7 +692,8 @@ async function pollInbox() {
         (ev.type === 'checkin' && ev.habit) ||
         (ev.type === 'priority' && ev.action && ev.pid) ||
         (ev.type === 'note' && ev.action && ev.nid) ||
-        (ev.type === 'skincare' && (ev.routine === 'am' || ev.routine === 'pm'))
+        (ev.type === 'skincare' && (ev.routine === 'am' || ev.routine === 'pm')) ||
+        (ev.type === 'finpay' && ev.rowId)
       );
       if (valid) {
         _inboxMeta[ev.id] = { name: f.name, sha: f.sha };
