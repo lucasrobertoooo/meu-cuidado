@@ -3529,7 +3529,9 @@ function renderFinFull(){
     html += '<button class="fin-addrow" data-cat="'+cat+'" type="button">+ adicionar em '+cat+'</button></div>';
   }
   if (!finMonthRows(mes).length) html += '<button class="fin-rollover" id="finRollover" type="button">Copiar estrutura do mês anterior</button>';
+  html += '<div id="finBankSection"></div>';
   body.innerHTML = html;
+  renderFinBank();
   body.querySelectorAll('.fin-chk').forEach(b => b.onclick = () => finTogglePago(b.dataset.id));
   body.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => openFinEditor(b.dataset.edit));
   body.querySelectorAll('.fin-addrow').forEach(b => b.onclick = () => openFinEditor(null, b.dataset.cat));
@@ -3574,6 +3576,60 @@ async function delFinEditor(){
   await finPatch(finRows().filter(r => r.id!==id)); closeFinEditor(); renderFinFull(); renderFinanceiro();
 }
 
+/* ---- Pluggy (banco automático) — UI no renderer ---- */
+async function renderFinBank(){
+  const el = document.getElementById('finBankSection'); if (!el) return;
+  let has = false; try { has = await window.jardim.pluggy.hasSecret(); } catch (e) {}
+  if (!has){
+    el.innerHTML = '<div class="fin-bank"><div class="fin-bank-h">🏦 Banco automático (Pluggy)</div>'
+      + '<p class="fin-bank-p">Cole as credenciais Pluggy pra puxar saldos e faturas automaticamente.</p>'
+      + '<input id="plgId" class="fin-ed-in" placeholder="Client ID" autocomplete="off">'
+      + '<input id="plgSecret" class="fin-ed-in" type="password" placeholder="Client Secret" autocomplete="off" style="margin-top:6px">'
+      + '<button class="fin-open" id="plgSaveSecret" style="margin-top:8px">Salvar credenciais</button>'
+      + '<div class="fin-bank-msg" id="plgMsg"></div></div>';
+    document.getElementById('plgSaveSecret').onclick = async () => {
+      const cid = document.getElementById('plgId').value, cs = document.getElementById('plgSecret').value;
+      if (!cid || !cs){ document.getElementById('plgMsg').textContent = 'Preencha os dois campos.'; return; }
+      await window.jardim.pluggy.saveSecret(cid, cs); renderFinBank();
+    };
+    return;
+  }
+  let items = [], st = null;
+  try { items = await window.jardim.pluggy.items(); } catch (e) {}
+  try { st = await window.jardim.pluggy.status(); } catch (e) {}
+  const when = st && st.ts ? new Date(st.ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '—';
+  const hasExtrato = !!(state.pluggy && state.pluggy.extrato && (state.pluggy.extrato.accounts || []).length);
+  el.innerHTML = '<div class="fin-bank"><div class="fin-bank-h">🏦 Banco automático</div>'
+    + '<p class="fin-bank-p">' + items.length + ' banco(s) conectado(s) · atualizado ' + when + '</p>'
+    + '<div class="fin-bank-btns"><button class="fin-open" id="plgConnect" type="button">+ Conectar banco</button>'
+    + '<button class="fin-open" id="plgSync" type="button">Sincronizar agora</button></div>'
+    + (hasExtrato ? '<button class="fin-open" id="plgExtrato" type="button" style="margin-top:6px">📄 Ver extrato</button>' : '')
+    + '<button class="fin-bank-purge" id="plgPurge" type="button">Remover dados do banco</button>'
+    + '<div class="fin-bank-msg" id="plgMsg"></div></div>';
+  document.getElementById('plgConnect').onclick = async () => {
+    document.getElementById('plgMsg').textContent = 'Abrindo…';
+    const r = await window.jardim.pluggy.connect();
+    document.getElementById('plgMsg').textContent = (r && r.err) ? ('Erro: ' + r.err) : '';
+  };
+  document.getElementById('plgSync').onclick = async (e) => {
+    e.target.textContent = 'Sincronizando…';
+    const r = await window.jardim.pluggy.syncNow();
+    document.getElementById('plgMsg').textContent = (r && r.ok) ? ('OK · ' + (r.banks || 0) + ' saldos · ' + (r.cards || 0) + ' faturas') : ('Erro: ' + ((r && (r.err || r.msg)) || 'falhou'));
+  };
+  const ex = document.getElementById('plgExtrato'); if (ex) ex.onclick = openExtrato;
+  document.getElementById('plgPurge').onclick = async () => { await window.jardim.pluggy.purge(); };
+}
+function openExtrato(){
+  const scrim = document.getElementById('extratoScrim'); if (!scrim) return;
+  const accs = (state.pluggy && state.pluggy.extrato && state.pluggy.extrato.accounts) || [];
+  const html = accs.map(a => '<div class="ext-acc"><div class="ext-acc-h">' + escapeHtml(a.label || '') + '</div>'
+    + (a.txs || []).map(t => '<div class="ext-row"><span class="ext-d">' + (t.d || '').slice(5) + '</span>'
+      + '<span class="ext-t">' + escapeHtml(t.t || '') + '</span>'
+      + '<span class="ext-v ' + (t.v < 0 ? 'out' : 'in') + '">' + fmtBRL(t.v) + '</span></div>').join('')
+    + '</div>').join('') || '<div class="fin-empty">Sem extrato ainda.</div>';
+  document.getElementById('extratoBody').innerHTML = html;
+  scrim.classList.add('show');
+}
 function renderNotes() {
   const card = $('notesCard');
   if (!card) return;
@@ -6430,6 +6486,11 @@ async function init() {
     if (g('finEdSave')) g('finEdSave').onclick = saveFinEditor;
     if (g('finEdDel')) g('finEdDel').onclick = delFinEditor;
     const fe = g('finEditor'); if (fe) fe.addEventListener('click', (e) => { if (e.target === fe) closeFinEditor(); }); }
+  // Pluggy: quando o main sincroniza o banco, relê o estado e re-renderiza
+  try { if (window.jardim.pluggy && window.jardim.pluggy.onChanged) window.jardim.pluggy.onChanged(async () => {
+    try { state = await window.jardim.state.get(); renderFinanceiro(); const ff = document.getElementById('finFull'); if (ff && ff.classList.contains('show')) renderFinFull(); } catch (e) {}
+  }); } catch (e) {}
+  _skinClose('extratoScrim');
   // v1.5 · preenche os ícones inline estáticos (header, cards de ação) — troca os emojis
   applyStaticIcons();
   // Unlock Web Audio no primeiro gesture (autoplay policy)

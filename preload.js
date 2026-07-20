@@ -43,6 +43,16 @@ contextBridge.exposeInMainWorld('jardim', {
     onInbox: (cb) => ipcRenderer.on('inbox:events', (_e, events) => cb(events)),
     consumeInbox: (ids) => ipcRenderer.invoke('inbox:consumed', ids)
   },
+  pluggy: {
+    hasSecret:  () => ipcRenderer.invoke('pluggy:hasSecret'),
+    saveSecret: (clientId, clientSecret) => ipcRenderer.invoke('pluggy:saveSecret', { clientId, clientSecret }),
+    connect:    () => ipcRenderer.invoke('pluggy:connect'),
+    syncNow:    () => ipcRenderer.invoke('pluggy:syncNow'),
+    status:     () => ipcRenderer.invoke('pluggy:status'),
+    items:      () => ipcRenderer.invoke('pluggy:items'),
+    purge:      () => ipcRenderer.invoke('pluggy:purge'),
+    onChanged:  (cb) => ipcRenderer.on('fin:changed', () => cb())
+  },
   win: {
     setMode: (mode) => ipcRenderer.invoke('window:setMode', mode),
     getMode: () => ipcRenderer.invoke('window:getMode'),

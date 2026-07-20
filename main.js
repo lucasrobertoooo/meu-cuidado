@@ -725,6 +725,44 @@ ipcMain.handle('inbox:consumed', async (_e, ids) => {
   return true;
 });
 
+/* ---- Pluggy (integração bancária · fase 2) ---- */
+const { makePluggy } = require('./pluggy');
+const pluggy = makePluggy({
+  userDataDir, loadState, saveState,
+  onUpdated: () => { try { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('fin:changed'); } catch (_) {} }
+});
+function openConnectWindow(token) {
+  const w = new BrowserWindow({ width: 480, height: 720, title: 'Conectar banco',
+    autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'src', 'preload-connect.js') } });
+  // O login OAuth do banco abre um popup (meu.pluggy.ai) — deixa abrir numa janela.
+  w.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\/([a-z0-9-]+\.)?pluggy\.ai/.test(url) || /^https:\/\//.test(url))
+      return { action: 'allow', overrideBrowserWindowOptions: { width: 480, height: 720, autoHideMenuBar: true } };
+    return { action: 'deny' };
+  });
+  w.loadFile(path.join(__dirname, 'src', 'pluggy-connect.html'), { search: 't=' + encodeURIComponent(token) });
+}
+ipcMain.handle('pluggy:hasSecret', () => pluggy.hasSecret());
+ipcMain.handle('pluggy:saveSecret', (_e, { clientId, clientSecret }) => { try { pluggy.saveSecret(String(clientId || '').trim(), String(clientSecret || '').trim()); return { ok: true }; } catch (e) { return { ok: false, err: String(e) }; } });
+ipcMain.handle('pluggy:connect', async () => {
+  try {
+    const key = await pluggy.apiKey();
+    const r = await fetch('https://api.pluggy.ai/connect_token', { method: 'POST',
+      headers: { 'X-API-KEY': key, 'Content-Type': 'application/json' }, body: JSON.stringify({ clientUserId: 'meu-cuidado' }) });
+    const j = await r.json();
+    if (!j.accessToken) return { ok: false, err: 'sem accessToken' };
+    openConnectWindow(j.accessToken);
+    return { ok: true };
+  } catch (e) { return { ok: false, err: String(e && e.message || e) }; }
+});
+ipcMain.handle('pluggy:itemConnected', async (_e, itemId) => {
+  try { pluggy.addItem(itemId); await pluggy.sync(); if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('fin:changed'); return true; } catch (e) { return false; }
+});
+ipcMain.handle('pluggy:syncNow', async () => { try { return await pluggy.sync(); } catch (e) { return { ok: false, err: String(e && e.message || e) }; } });
+ipcMain.handle('pluggy:status', () => { try { return loadState().pluggy?.status || null; } catch (e) { return null; } });
+ipcMain.handle('pluggy:items', () => { try { return pluggy.items(); } catch (e) { return []; } });
+ipcMain.handle('pluggy:purge', () => { try { pluggy.purge(); if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('fin:changed'); return true; } catch (e) { return false; } });
+
 /* ============================================================
  * Window + Tray
  * ============================================================ */
@@ -1071,8 +1109,7 @@ function fireReminderNotif(r, id, currentState) {
     console.error('[reminder] threw', r.label, e);
   }
 
-  // Espelha no celular dela: o PRÓPRIO PC envia o Web Push (só pros críticos água/remédio).
-  if (id === 'agua' || id === 'remedio') sendPhonePush(id);
+  // (O push pro celular agora é 100% do Worker Cloudflare 24h — o PC não envia mais, pra não duplicar.)
 
   // Auto-foco do widget pra lembretes "críticos" (água e remédio)
   const s = currentState || loadState();
@@ -1547,6 +1584,7 @@ if (!gotLock) {
     setupAutoLaunch();
     startScheduler();
     startInboxPolling();
+    try { pluggy.start(); } catch (e) { console.warn('[pluggy] start falhou:', e.message); }
     registerGlobalShortcuts();
     setupAutoUpdater();
 

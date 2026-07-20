@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Conectar banco</title>
+<style>
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f6ebeb;color:#1c1518;padding:28px;text-align:center;margin:0}
+  h3{margin:0 0 6px;font-size:19px}
+  p{color:#8b7378;font-size:14px;line-height:1.5;margin:0}
+  button{margin-top:20px;padding:13px 24px;font-size:16px;border:none;border-radius:12px;background:#db2b3f;color:#fff;font-weight:700;cursor:pointer}
+  #msg{margin-top:16px;font-size:13px;color:#8b7378;min-height:18px}
+</style></head><body>
+  <h3>Conectar banco</h3>
+  <p>Escolha o banco e faça o login pelo Pluggy.<br>Você digita a senha lá — o app nunca vê.</p>
+  <button id="go">Abrir Pluggy Connect</button>
+  <div id="msg"></div>
+  <script src="https://cdn.pluggy.ai/pluggy-connect/v2.8.2/pluggy-connect.js"></script>
+  <script>
+    var TOKEN = new URLSearchParams(location.search).get('t');
+    var msg = document.getElementById('msg');
+    document.getElementById('go').onclick = function(){
+      try {
+        var pc = new PluggyConnect({
+          connectToken: TOKEN,
+          includeSandbox: false,
+          connectorIds: [200],           // MeuPluggy (Open Finance pessoal, grátis)
+          onSuccess: function(data){
+            msg.textContent = 'Conectado! Sincronizando…';
+            window.jardimConnect.itemConnected(data.item.id).then(function(){ setTimeout(function(){ window.close(); }, 1400); });
+          },
+          onError: function(e){ msg.textContent = 'Erro: ' + ((e && e.message) || JSON.stringify(e)); }
+        });
+        pc.init();
+      } catch (err){ msg.textContent = 'Falha ao abrir: ' + err.message; }
+    };
+  </script>
+</body></html>
