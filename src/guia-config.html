@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guia · Ligar Lembretes + Banco — Meu Cuidado</title>
+<style>
+  :root{
+    --bg:#f6ebeb; --paper:#fff; --ink:#1c1518; --muted:#8b7378; --faint:#b6a0a4;
+    --sage:#db2b3f; --clay:#b3122a; --line:#ead2d3; --bg2:#fbf3f3;
+    --ok:#16a34a; --okbg:#e9f7ee; --warn:#b4791a; --warnbg:#fbf1de;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;-webkit-font-smoothing:antialiased;line-height:1.55}
+  body{background-image:radial-gradient(120% 80% at 0% 0%,rgba(219,43,63,.06),transparent 55%),radial-gradient(110% 70% at 100% 0%,rgba(179,18,42,.05),transparent 55%)}
+  .wrap{max-width:780px;margin:0 auto;padding:0 18px 80px}
+  header{padding:34px 0 8px;text-align:center}
+  .bat{font-size:40px}
+  h1{margin:8px 0 4px;font-size:26px;letter-spacing:-.02em}
+  .sub{color:var(--muted);font-size:15px;margin:0}
+  /* barra de progresso sticky */
+  .prog{position:sticky;top:0;z-index:20;background:rgba(246,235,235,.92);backdrop-filter:blur(8px);
+    padding:12px 18px;margin:18px -18px 26px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px}
+  .prog-bar{flex:1;height:10px;background:var(--line);border-radius:6px;overflow:hidden}
+  .prog-fill{height:100%;width:0;background:linear-gradient(90deg,#e0455a,#c0182f);border-radius:6px;transition:width .35s}
+  .prog-num{font-size:13px;font-weight:800;color:var(--clay);min-width:42px;text-align:right;font-variant-numeric:tabular-nums}
+  /* seções */
+  .part{margin:30px 0 10px}
+  .part-tag{display:inline-flex;align-items:center;gap:8px;background:var(--sage);color:#fff;font-weight:800;
+    font-size:13px;padding:6px 14px;border-radius:20px}
+  .part h2{font-size:20px;margin:12px 0 2px}
+  .part .lead{color:var(--muted);font-size:14px;margin:0 0 6px}
+  /* cards de passo */
+  .step{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin:14px 0;
+    box-shadow:0 1px 2px rgba(120,20,35,.04),0 10px 26px -18px rgba(120,20,35,.22);transition:opacity .2s}
+  .step.done{opacity:.62}
+  .step-head{display:flex;align-items:flex-start;gap:12px}
+  .num{flex:none;width:30px;height:30px;border-radius:50%;background:var(--bg2);border:1px solid var(--line);
+    color:var(--clay);font-weight:800;display:flex;align-items:center;justify-content:center;font-size:14px}
+  .step.done .num{background:var(--sage);border-color:transparent;color:#fff}
+  .step-title{font-weight:700;font-size:16px;flex:1;padding-top:3px}
+  .who{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;padding:3px 9px;border-radius:20px;white-space:nowrap;margin-top:2px}
+  .who.voce{background:#e6eefc;color:#1e56c9}
+  .who.ela{background:#fbe6ef;color:#b3126a}
+  .step-body{margin:10px 0 0 42px}
+  .step-body p{margin:6px 0}
+  .step-body ul{margin:6px 0;padding-left:18px}
+  .step-body li{margin:4px 0}
+  b,strong{font-weight:700}
+  code{background:var(--bg2);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:13px;font-family:ui-monospace,Menlo,Consolas,monospace}
+  /* bloco de terminal */
+  .term{background:#1c1518;border-radius:12px;padding:12px 14px;margin:10px 0;position:relative}
+  .term pre{margin:0;color:#f3e8ea;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;white-space:pre-wrap;line-height:1.7;padding-right:70px}
+  .term .cmnt{color:#c99;opacity:.8}
+  .copy{position:absolute;top:10px;right:10px;background:rgba(255,255,255,.12);color:#fff;border:none;
+    border-radius:8px;padding:6px 11px;font-size:12px;font-weight:700;cursor:pointer}
+  .copy:active{transform:scale(.95)}
+  .copy.ok{background:var(--ok)}
+  /* callouts */
+  .call{border-radius:12px;padding:12px 14px;margin:12px 0 0 42px;font-size:14px}
+  .call.test{background:var(--okbg);border:1px solid #bfe6cd}
+  .call.warn{background:var(--warnbg);border:1px solid #eecf96}
+  .call .ct{font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:.05em;margin-bottom:4px;display:flex;align-items:center;gap:6px}
+  .call.test .ct{color:var(--ok)} .call.warn .ct{color:var(--warn)}
+  /* botão feito */
+  .mark{margin:14px 0 0 42px;display:flex;align-items:center;gap:9px;cursor:pointer;user-select:none;font-size:13.5px;color:var(--muted);font-weight:700}
+  .mark .box{width:22px;height:22px;border:2px solid var(--line);border-radius:7px;flex:none;display:flex;align-items:center;justify-content:center;font-size:14px;color:#fff}
+  .step.done .mark .box{background:var(--sage);border-color:transparent}
+  .step.done .mark{color:var(--sage)}
+  .troub{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:6px 18px;margin-top:26px}
+  .troub summary{font-weight:800;font-size:15px;cursor:pointer;padding:12px 0}
+  .troub li{margin:8px 0;font-size:14px}
+  .done-banner{display:none;background:var(--okbg);border:1px solid #bfe6cd;border-radius:16px;padding:18px;text-align:center;margin-top:22px}
+  .done-banner.show{display:block}
+  .foot{text-align:center;color:var(--faint);font-size:12px;margin-top:30px}
+  .reset{background:none;border:none;color:var(--faint);font-size:12px;text-decoration:underline;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="bat">🦇</div>
+    <h1>Ligar Lembretes + Banco automático</h1>
+    <p class="sub">Um passo de cada vez. Marque <b>✓ feito</b> conforme avança.</p>
+  </header>
+
+  <div class="prog">
+    <span style="font-size:13px;font-weight:700;color:var(--muted)">Progresso</span>
+    <div class="prog-bar"><div class="prog-fill" id="progFill"></div></div>
+    <span class="prog-num" id="progNum">0%</span>
+  </div>
+
+  <!-- ============ PARTE 1 ============ -->
+  <div class="part">
+    <span class="part-tag">🔔 Parte 1 · Notificações no celular</span>
+    <h2>Lembrete de remédio e água, 24 horas</h2>
+    <p class="lead">Um serviço na nuvem (grátis) que envia o lembrete na hora certa, mesmo com o computador desligado.</p>
+  </div>
+
+  <div class="step" data-step>
+    <div class="step-head"><div class="num">1</div><div class="step-title">Subir o serviço na nuvem (Cloudflare)</div><span class="who voce">no seu Mac</span></div>
+    <div class="step-body">
+      <p>Abra o <b>Terminal</b> e rode os comandos abaixo, um de cada vez:</p>
+      <div class="term"><button class="copy" data-copy>copiar</button><pre>cd ~/Documents/MeuCuidado-PushWorker
+npx wrangler login       <span class="cmnt"># abre o navegador → autorizar (conta grátis, sem cartão)</span>
+npx wrangler secret put GH_TOKEN   <span class="cmnt"># cola o token do GitHub e Enter</span>
+npx wrangler deploy      <span class="cmnt"># publica; no fim aparece a URL do worker</span></pre></div>
+      <p style="font-size:13px;color:var(--muted)">O <code>GH_TOKEN</code> é o mesmo token (PAT) que você já usa no app, com permissão de leitura/escrita no repositório <code>meu-cuidado-sync</code>.</p>
+    </div>
+    <div class="mark" data-mark><span class="box">✓</span> Marcar como feito</div>
+  </div>
+
+  <div class="step" data-step>
+    <div class="step-head"><div class="num">2</div><div class="step-title">Ativar os lembretes no celular dela</div><span class="who ela">com ela</span></div>
+    <div class="step-body">
+      <ul>
+        <li>Abrir o <b>Meu Cuidado</b> pelo ícone da tela inicial.</li>
+        <li>Tocar em <b>⚙ (engrenagem)</b> → <b>🔔 Ativar lembretes</b> → <b>Permitir</b>.</li>
+        <li>Ainda no ⚙, conferir se aparece: <b>“Inscrição de push: registrada ✓”</b>.</li>
+      </ul>
+    </div>
+    <div class="mark" data-mark><span class="box">✓</span> Marcar como feito</div>
+  </div>
+
+  <div class="step" data-step>
+    <div class="step-head"><div class="num">3</div><div class="step-title">Testar o lembrete</div><span class="who ela">com ela</span></div>
+    <div class="step-body">
+      <ul>
+        <li>No <b>computador</b>: Ajustes → Lembretes → <b>remédio</b> → põe um horário <b>~2 minutos à frente</b>. Deixa o app aberto uns 15 segundos.</li>
+        <li>No <b>celular</b>: bloqueia a tela e espera o horário.</li>
+      </ul>
+      <div class="call test"><div class="ct">✅ Deu certo se…</div>o celular <b>tocar/vibrar</b> com a fala da criatura na hora marcada.</div>
+    </div>
+    <div class="mark" data-mark><span class="box">✓</span> Marcar como feito</div>
+  </div>
+
+  <!-- ============ PARTE 2 ============ -->
+  <div class="part">
+    <span class="part-tag">🏦 Parte 2 · Banco automático (Pluggy)</span>
+    <h2>Saldos e cartão puxados sozinhos</h2>
+    <p class="lead">Conecta os bancos dela uma vez; o app atualiza os valores sozinho a cada 6 horas.</p>
+  </div>
+
+  <div class="step" data-step>
+    <div class="step-head"><div class="num">4</div><div class="step-title">Colar as credenciais do Pluggy</div><span class="who voce">no PC dela</span></div>
+    <div class="step-body">
+      <p>No Meu Cuidado dela: <b>Finanças → Gerenciar finanças → 🏦 Banco automático</b>.</p>
+      <ul>
+        <li>Colar o <b>Client ID</b> e o <b>Client Secret</b> (da sua conta Pluggy).</li>
+        <li>Tocar em <b>Salvar credenciais</b>.</li>
+      </ul>
+      <div class="call warn"><div class="ct">🔒 Privacidade</div>As credenciais ficam <b>só na máquina dela</b> — nunca vão pro celular nem pra internet.</div>
+    </div>
+    <div class="mark" data-mark><span class="box">✓</span> Marcar como feito</div>
+  </div>
+
+  <div class="step" data-step>
+    <div class="step-head"><div class="num">5</div><div class="step-title">Conectar os bancos dela</div><span class="who ela">com ela</span></div>
+    <div class="step-body">
+      <ul>
+        <li>Botão <b>+ Conectar banco</b> → abre a janela do Pluggy.</li>
+        <li><b>Ela</b> escolhe o banco e faz o login lá dentro (a senha não passa pelo app).</li>
+        <li>Repetir pra cada banco que ela quiser. Ao conectar, já sincroniza sozinho.</li>
+      </ul>
+      <div class="call warn"><div class="ct">⏳ Importante</div>Conectar os bancos <b>dentro dos 15 dias de trial</b> da conta Pluggy. Depois disso as conexões pessoais seguem funcionando.</div>
+    </div>
+    <div class="mark" data-mark><span class="box">✓</span> Marcar como feito</div>
+  </div>
+
+  <div class="step" data-step>
+    <div class="step-head"><div class="num">6</div><div class="step-title">Conferir se veio tudo certo</div><span class="who ela">com ela</span></div>
+    <div class="step-body">
+      <p>Ainda em <b>Gerenciar finanças</b>, olhar:</p>
+      <div class="call test"><div class="ct">✅ Deve aparecer</div>
+        <ul style="margin:4px 0 0">
+          <li><b>Tenho</b> = os saldos reais das contas.</li>
+          <li><b>Cartão</b> = a <b>fatura do mês</b> (não o total devido) + parcelas futuras nos meses certos.</li>
+          <li><b>📄 Ver extrato</b> = últimos lançamentos (vermelho = saiu, verde = entrou).</li>
+          <li>As linhas que <b>ela digitou à mão continuam lá</b> — o banco só mexe nas dele.</li>
+        </ul>
+      </div>
+      <p style="font-size:13px;color:var(--muted)">O botão <b>Sincronizar agora</b> atualiza na hora; sozinho, atualiza a cada 6h.</p>
+    </div>
+    <div class="mark" data-mark><span class="box">✓</span> Marcar como feito</div>
+  </div>
+
+  <div class="done-banner" id="doneBanner">🎉 <b>Tudo pronto!</b> Lembretes e banco no ar. Se qualquer coisa não bater, veja abaixo.</div>
+
+  <details class="troub">
+    <summary>🛟 Se algo não funcionar</summary>
+    <ul>
+      <li><b>Push não chega:</b> abra o <b>⚙</b> do celular e me mande um print das linhas de diagnóstico. Comum: bateria do Samsung — vá em <b>Config → Apps → Chrome (e Meu Cuidado) → Bateria → “Sem restrições”</b>.</li>
+      <li><b>Erro ao conectar banco:</b> a mensagem aparece embaixo dos botões, no app. Me manda o texto.</li>
+      <li><b>Saldo do cartão parece o “total” e não a fatura:</b> me avisa (o app pega a fatura, não o saldo devedor).</li>
+      <li><b>Saldo travado/errado:</b> reconectar aquele banco em <code>meu.pluggy.ai</code> e tocar <b>Sincronizar agora</b>.</li>
+    </ul>
+  </details>
+
+  <p class="foot">Meu Cuidado 🦇 · guia interativo · <button class="reset" id="reset">recomeçar do zero</button></p>
+</div>
+
+<script>
+  var KEY='mc-guia-progresso-v1';
+  var steps=[].slice.call(document.querySelectorAll('[data-step]'));
+  function load(){ try{ return JSON.parse(localStorage.getItem(KEY)||'[]'); }catch(e){ return []; } }
+  function save(a){ try{ localStorage.setItem(KEY, JSON.stringify(a)); }catch(e){} }
+  function apply(){
+    var st=load(); var done=0;
+    steps.forEach(function(s,i){ var on=st.indexOf(i)>=0; s.classList.toggle('done',on); if(on)done++; });
+    var pct=Math.round(done/steps.length*100);
+    document.getElementById('progFill').style.width=pct+'%';
+    document.getElementById('progNum').textContent=pct+'%';
+    document.getElementById('doneBanner').classList.toggle('show', done===steps.length);
+  }
+  steps.forEach(function(s,i){
+    s.querySelector('[data-mark]').addEventListener('click',function(){
+      var st=load(); var k=st.indexOf(i);
+      if(k>=0) st.splice(k,1); else st.push(i);
+      save(st); apply();
+    });
+  });
+  document.querySelectorAll('[data-copy]').forEach(function(b){
+    b.addEventListener('click',function(){
+      var pre=b.parentElement.querySelector('pre');
+      var txt=pre.innerText.replace(/#.*$/gm,'').split('\n').map(function(l){return l.trim();}).filter(Boolean).join('\n');
+      navigator.clipboard.writeText(txt).then(function(){ b.textContent='copiado ✓'; b.classList.add('ok'); setTimeout(function(){ b.textContent='copiar'; b.classList.remove('ok'); },1500); });
+    });
+  });
+  document.getElementById('reset').addEventListener('click',function(){ save([]); apply(); window.scrollTo({top:0,behavior:'smooth'}); });
+  apply();
+</script>
+</body>
+</html>

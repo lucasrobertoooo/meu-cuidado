@@ -504,7 +504,7 @@ function buildSnapshot(state) {
     identity: s.identity || '',
     cycle: _slimCycle(s.cycle),
     skincare: _slimSkincare(s.skincare, day),
-    financeiro: _slimFin(s.financeiro, day),
+    financeiro: s.finEnabled === true ? _slimFin(s.financeiro, day) : null,
     priorities: (s.intents || []).map(it => ({ id: it.id || ('p' + (it.createdAt || '')), text: it.text || '', done: !!it.done })),
     notes: (((s.notes && s.notes.items) || []).slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 50))
       .map(n => ({ id: n.id, title: n.title || '', body: n.body || '', updatedAt: n.updatedAt || n.createdAt || 0 })),
@@ -1373,6 +1373,13 @@ ipcMain.handle('reminders:testIn', (_e, { id, seconds }) => {
 ipcMain.handle('reminders:nextInfo', () => nextReminderInfo(loadState()));
 
 ipcMain.handle('app:version', () => app.getVersion());
+ipcMain.handle('app:openGuide', () => {
+  try {
+    const w = new BrowserWindow({ width: 820, height: 900, title: 'Guia de configuração', autoHideMenuBar: true });
+    w.loadFile(path.join(__dirname, 'src', 'guia-config.html'));
+    return true;
+  } catch (e) { return false; }
+});
 ipcMain.handle('app:userDataPath', () => userDataDir);
 ipcMain.handle('app:isPackaged', () => app.isPackaged);
 

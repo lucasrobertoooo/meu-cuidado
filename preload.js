@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld('jardim', {
   },
   app: {
     version: () => ipcRenderer.invoke('app:version'),
+    openGuide: () => ipcRenderer.invoke('app:openGuide'),
     userDataPath: () => ipcRenderer.invoke('app:userDataPath'),
     isPackaged: () => ipcRenderer.invoke('app:isPackaged'),
     relaunch: () => ipcRenderer.invoke('app:relaunch')

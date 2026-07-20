@@ -3413,6 +3413,11 @@ function skinStepHtml(r, s, i){
 }
 function renderSkincare(){
   const card = document.getElementById('skincareCard'); if (!card) return;
+  // Persiste a rotina padrão na 1ª vez (senão não vai pro snapshot → celular não mostra).
+  if (!state.skincare || !Array.isArray(state.skincare.am)) {
+    window.jardim.state.patch({ skincare: { am: DEFAULT_SKINCARE.am.map(x=>({...x})), pm: DEFAULT_SKINCARE.pm.map(x=>({...x})), log: {} } }).then(s => { state = s; renderSkincare(); }).catch(()=>{});
+    return;
+  }
   const sc = skinCfg();
   const today = dayKey();
   const log = sc.log[today] || {};
@@ -3497,6 +3502,7 @@ function finSummarize(mes){
 }
 function renderFinanceiro(){
   const card = document.getElementById('financeiroCard'); if (!card) return;
+  if (state.finEnabled !== true) { card.style.display = 'none'; card.innerHTML = ''; return; } // módulo desligado por padrão
   const mes = finMonth(); const s = finSummarize(mes);
   const sobraCls = s.sobra >= 0 ? 'pos' : 'neg';
   card.style.display = '';
@@ -5984,6 +5990,16 @@ async function openSettings() {
     })()}
 
     <div class="set-group">
+      <div class="set-group-head">Módulos</div>
+      <div class="set-row" style="justify-content:space-between;align-items:center">
+        <span>💰 Finanças</span>
+        <button class="b ${state.finEnabled ? 'solid' : 'ghost'}" id="modFinToggle" type="button">${state.finEnabled ? 'Ligado' : 'Desligado'}</button>
+      </div>
+      <div class="set-row-hint" style="text-align:center;font-size:10.5px">Controle de contas + banco automático (Pluggy). Vem desligado — ligue quando for usar.</div>
+      <div class="set-row"><button class="b ghost" id="modFinGuide" type="button" style="flex:1">📖 Abrir guia de configuração</button></div>
+    </div>
+
+    <div class="set-group">
       <div class="set-group-head">Dados e janela</div>
       <div class="set-row" style="gap:6px">
         <button class="b ghost" id="btnExportData" type="button" style="flex:1">📤 Exportar dados</button>
@@ -6268,6 +6284,16 @@ async function openSettings() {
     window._mjIsDev = on; // efeito imediato; persiste via debugEnabled no próximo boot
     await openSettings(); // re-renderiza pra mostrar/esconder a seção debug
   });
+
+  // Módulos: ligar/desligar Finanças + abrir guia
+  const modFin = content.querySelector('#modFinToggle');
+  if (modFin) modFin.addEventListener('click', async () => {
+    state = await window.jardim.state.patch({ finEnabled: !state.finEnabled });
+    renderFinanceiro();
+    await openSettings();
+  });
+  const modGuide = content.querySelector('#modFinGuide');
+  if (modGuide) modGuide.addEventListener('click', () => { try { window.jardim.app.openGuide(); } catch (e) {} });
 
   // export/import dados
   const expBtn = content.querySelector('#btnExportData');
