@@ -139,6 +139,8 @@
 
     <section class="card skincare-card" id="skincareCard" style="display:none"></section>
 
+    <section class="card financeiro-card" id="financeiroCard" style="display:none"></section>
+
     <div class="ach-showcase" id="achShowcase"></div>
 
     <footer class="bottom-note">
@@ -164,6 +166,36 @@
     <div class="sc-scrim-panel">
       <div class="sc-scrim-head"><b id="skinInfoTitle"></b><button class="sc-scrim-x" id="skinInfoClose" type="button">×</button></div>
       <div class="sc-inf-body" id="skinInfoBody"></div>
+    </div>
+  </div>
+
+  <div class="finfull" id="finFull">
+    <div class="finfull-bar">
+      <button class="finfull-nav" id="finPrev" type="button">‹</button>
+      <span class="finfull-month" id="finFullMonth">—</span>
+      <button class="finfull-nav" id="finNext" type="button">›</button>
+      <button class="finfull-close" id="finClose" type="button">✕</button>
+    </div>
+    <div class="finfull-body" id="finFullBody"></div>
+  </div>
+
+  <div class="sc-scrim" id="finEditor">
+    <div class="sc-scrim-panel">
+      <div class="sc-scrim-head"><span>Lançamento</span><button class="sc-scrim-x" id="finEdClose" type="button">×</button></div>
+      <input type="hidden" id="finEdId">
+      <label class="fin-ed-lbl">Descrição</label>
+      <input id="finEdLabel" class="fin-ed-in" type="text" placeholder="Ex: Aluguel" maxlength="60">
+      <label class="fin-ed-lbl">Valor (R$)</label>
+      <input id="finEdValor" class="fin-ed-in" type="text" inputmode="decimal" placeholder="0,00">
+      <div class="fin-ed-row">
+        <div style="flex:1"><label class="fin-ed-lbl">Categoria</label><select id="finEdCat" class="fin-ed-in"></select></div>
+        <div style="width:100px"><label class="fin-ed-lbl">Vence dia</label><input id="finEdVenc" class="fin-ed-in" type="number" min="1" max="31" placeholder="—"></div>
+      </div>
+      <div class="modal-btns" style="margin-top:14px">
+        <button class="b ghost" id="finEdDel" type="button" style="margin-right:auto">Excluir</button>
+        <button class="b ghost" id="finEdCancel" type="button">Fechar</button>
+        <button class="b solid" id="finEdSave" type="button">Salvar</button>
+      </div>
     </div>
   </div>
 

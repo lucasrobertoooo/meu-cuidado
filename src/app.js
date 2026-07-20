@@ -3468,6 +3468,107 @@ function openSkinInfo(r, i){
   scrim.classList.add('show');
 }
 
+/* ============ FINANCEIRO (Fase A · manual · schema pronto p/ Pluggy depois) ============ */
+const FIN_CATS = ['Tenho','Receber','Fixo','Variável','Cartão'];
+const FIN_ICON = { 'Tenho':'💰','Receber':'📥','Fixo':'📌','Variável':'🔀','Cartão':'💳' };
+let _finMonth = null; // 'YYYY-MM' que está sendo visto
+function _finNow(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
+function finMonth(){ if(!_finMonth) _finMonth=_finNow(); return _finMonth; }
+function finShift(mes,d){ let [y,m]=mes.split('-').map(Number); m+=d; while(m>12){m-=12;y++;} while(m<1){m+=12;y--;} return y+'-'+String(m).padStart(2,'0'); }
+function finMonthLabel(mes){ const [y,m]=mes.split('-').map(Number); const N=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez']; return N[m-1]+' '+y; }
+function fmtBRL(v){ return 'R$ ' + (Number(v)||0).toLocaleString('pt-BR',{minimumFractionDigits:2, maximumFractionDigits:2}); }
+function finRows(){ const f=state.financeiro; return (f && Array.isArray(f.rows)) ? f.rows : []; }
+async function finPatch(rows){ state = await window.jardim.state.patch({ financeiro: { rows } }); }
+let _finIdc = 0; function finNewId(){ return 'loc-'+Date.now()+'-'+(++_finIdc); }
+function finMonthRows(mes){ return finRows().filter(r => r.mes === mes); }
+function finSummarize(mes){
+  const rows = finMonthRows(mes);
+  let tenho=0, receber=0, fixo=0, varv=0, cartao=0;
+  for (const r of rows){ const v=Number(r.valor)||0;
+    if (r.cat==='Tenho') tenho+=v; else if (r.cat==='Receber') receber+=v;
+    else if (r.cat==='Fixo') fixo+=v; else if (r.cat==='Variável') varv+=v; else if (r.cat==='Cartão') cartao+=v; }
+  const previsto = fixo+varv+cartao;
+  return { tenho, receber, fixo, varv, cartao, previsto, sobra: tenho + receber - previsto };
+}
+function renderFinanceiro(){
+  const card = document.getElementById('financeiroCard'); if (!card) return;
+  const mes = finMonth(); const s = finSummarize(mes);
+  const sobraCls = s.sobra >= 0 ? 'pos' : 'neg';
+  card.style.display = '';
+  card.innerHTML = '<div class="fin-card-head"><span class="label">💰 Finanças</span><span class="fin-mes">'+finMonthLabel(mes)+'</span></div>'
+    + '<div class="fin-sobra '+sobraCls+'"><span>Sobra do mês</span><b>'+fmtBRL(s.sobra)+'</b></div>'
+    + '<div class="fin-mini"><span>Tenho <b>'+fmtBRL(s.tenho)+'</b></span><span>A receber <b>'+fmtBRL(s.receber)+'</b></span><span>Contas <b>'+fmtBRL(s.previsto)+'</b></span></div>'
+    + '<button class="fin-open" id="finOpen" type="button">Gerenciar finanças →</button>';
+  document.getElementById('finOpen').onclick = openFinFull;
+}
+function openFinFull(){ const o=document.getElementById('finFull'); if(!o) return; o.classList.add('show'); renderFinFull(); }
+function closeFinFull(){ const o=document.getElementById('finFull'); if(o) o.classList.remove('show'); }
+function renderFinFull(){
+  const body = document.getElementById('finFullBody'); if (!body) return;
+  const mes = finMonth(); const sum = finSummarize(mes);
+  document.getElementById('finFullMonth').textContent = finMonthLabel(mes);
+  const sobraCls = sum.sobra >= 0 ? 'pos' : 'neg';
+  let html = '<div class="fin-sum">'
+    + '<div class="fin-sum-row"><span>Tenho</span><b>'+fmtBRL(sum.tenho)+'</b></div>'
+    + '<div class="fin-sum-row"><span>A receber</span><b>'+fmtBRL(sum.receber)+'</b></div>'
+    + '<div class="fin-sum-row"><span>Contas (fixo+variável+cartão)</span><b>−'+fmtBRL(sum.previsto)+'</b></div>'
+    + '<div class="fin-sum-row total '+sobraCls+'"><span>Sobra</span><b>'+fmtBRL(sum.sobra)+'</b></div></div>';
+  for (const cat of FIN_CATS){
+    const rows = finMonthRows(mes).filter(r => r.cat === cat);
+    const tot = rows.reduce((a,r)=>a+(Number(r.valor)||0),0);
+    html += '<div class="fin-cat"><div class="fin-cat-head"><span>'+FIN_ICON[cat]+' '+cat+'</span><span class="fin-cat-tot">'+fmtBRL(tot)+'</span></div>';
+    html += rows.map(r => '<div class="fin-row '+(r.status==='Pago'?'pago':'')+'">'
+      + '<button class="fin-chk" data-id="'+r.id+'" title="Marcar pago">'+(r.status==='Pago'?'✓':'')+'</button>'
+      + '<span class="fin-rl" data-edit="'+r.id+'">'+escapeHtml(r.label||'—')+(r.venc?'<em>dia '+r.venc+'</em>':'')+'</span>'
+      + '<span class="fin-rv" data-edit="'+r.id+'">'+fmtBRL(r.valor)+'</span></div>').join('');
+    html += '<button class="fin-addrow" data-cat="'+cat+'" type="button">+ adicionar em '+cat+'</button></div>';
+  }
+  if (!finMonthRows(mes).length) html += '<button class="fin-rollover" id="finRollover" type="button">Copiar estrutura do mês anterior</button>';
+  body.innerHTML = html;
+  body.querySelectorAll('.fin-chk').forEach(b => b.onclick = () => finTogglePago(b.dataset.id));
+  body.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => openFinEditor(b.dataset.edit));
+  body.querySelectorAll('.fin-addrow').forEach(b => b.onclick = () => openFinEditor(null, b.dataset.cat));
+  const rb = document.getElementById('finRollover'); if (rb) rb.onclick = finRollover;
+}
+async function finTogglePago(id){
+  const rows = finRows().map(r => r.id===id ? {...r, status: r.status==='Pago'?'Previsto':'Pago'} : r);
+  await finPatch(rows); renderFinFull(); renderFinanceiro();
+}
+async function finRollover(){
+  const mes = finMonth(); if (finMonthRows(mes).length) return;
+  const prev = finShift(mes,-1);
+  let tpl = finMonthRows(prev); if (!tpl.length) tpl = finMonthRows(finShift(mes,1));
+  const add = tpl.map(t => ({ id: finNewId(), label:t.label, mes, cat:t.cat, valor: t.cat==='Tenho'?0:(Number(t.valor)||0), status:'Previsto', venc:t.venc??null, nota:t.nota||'' }));
+  await finPatch([...finRows(), ...add]); renderFinFull(); renderFinanceiro();
+}
+function openFinEditor(id, cat){
+  const editing = id ? finRows().find(r => r.id===id) : null;
+  document.getElementById('finEdId').value = id || '';
+  document.getElementById('finEdLabel').value = editing ? (editing.label||'') : '';
+  document.getElementById('finEdValor').value = editing ? (editing.valor||'') : '';
+  document.getElementById('finEdVenc').value = editing && editing.venc ? editing.venc : '';
+  const sel = document.getElementById('finEdCat'); sel.innerHTML = FIN_CATS.map(c => '<option'+((editing?editing.cat:cat)===c?' selected':'')+'>'+c+'</option>').join('');
+  document.getElementById('finEdDel').style.display = id ? '' : 'none';
+  document.getElementById('finEditor').classList.add('show');
+}
+function closeFinEditor(){ document.getElementById('finEditor').classList.remove('show'); }
+async function saveFinEditor(){
+  const id = document.getElementById('finEdId').value;
+  const label = (document.getElementById('finEdLabel').value||'').trim();
+  const valor = parseFloat(String(document.getElementById('finEdValor').value).replace(',','.'))||0;
+  const cat = document.getElementById('finEdCat').value;
+  const vraw = document.getElementById('finEdVenc').value; const venc = vraw?Math.min(31,Math.max(1,+vraw)):null;
+  if (!label && !valor){ closeFinEditor(); return; }
+  let rows = finRows();
+  if (id){ rows = rows.map(r => r.id===id ? {...r, label, valor, cat, venc} : r); }
+  else { rows = [...rows, { id: finNewId(), label: label||'Nova linha', mes: finMonth(), cat, valor, status:'Previsto', venc, nota:'' }]; }
+  await finPatch(rows); closeFinEditor(); renderFinFull(); renderFinanceiro();
+}
+async function delFinEditor(){
+  const id = document.getElementById('finEdId').value; if (!id){ closeFinEditor(); return; }
+  await finPatch(finRows().filter(r => r.id!==id)); closeFinEditor(); renderFinFull(); renderFinanceiro();
+}
+
 function renderNotes() {
   const card = $('notesCard');
   if (!card) return;
@@ -6260,6 +6361,7 @@ async function refreshAll() {
   renderNotes();
   renderCycle();
   renderSkincare();
+  renderFinanceiro();
   renderBreakCard();
   renderAchShowcase();
   renderAchFooter();
@@ -6313,6 +6415,16 @@ async function init() {
   // Skincare: fechar os scrims (picker/info)
   const _skinClose = (id) => { const sc = document.getElementById(id); if (!sc) return; sc.querySelector('.sc-scrim-x').onclick = () => sc.classList.remove('show'); sc.addEventListener('click', (e) => { if (e.target === sc) sc.classList.remove('show'); }); };
   _skinClose('skinPickScrim'); _skinClose('skinInfoScrim');
+  // Financeiro: navegação/fechar do overlay + editor
+  { const g = (id) => document.getElementById(id);
+    if (g('finPrev')) g('finPrev').onclick = () => { _finMonth = finShift(finMonth(), -1); renderFinFull(); };
+    if (g('finNext')) g('finNext').onclick = () => { _finMonth = finShift(finMonth(), 1); renderFinFull(); };
+    if (g('finClose')) g('finClose').onclick = () => { _finMonth = _finNow(); closeFinFull(); renderFinanceiro(); };
+    if (g('finEdCancel')) g('finEdCancel').onclick = closeFinEditor;
+    if (g('finEdClose')) g('finEdClose').onclick = closeFinEditor;
+    if (g('finEdSave')) g('finEdSave').onclick = saveFinEditor;
+    if (g('finEdDel')) g('finEdDel').onclick = delFinEditor;
+    const fe = g('finEditor'); if (fe) fe.addEventListener('click', (e) => { if (e.target === fe) closeFinEditor(); }); }
   // v1.5 · preenche os ícones inline estáticos (header, cards de ação) — troca os emojis
   applyStaticIcons();
   // Unlock Web Audio no primeiro gesture (autoplay policy)
