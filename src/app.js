@@ -661,6 +661,20 @@ function setBatNudge(n, ms) {
 }
 
 // Decide humor + fala + botões, por prioridade. Sync (o remédio entra async depois).
+// #1 — Água: convite no começo do dia + imploração se passar do meio-dia sem beber nada.
+const WATER_MORNING = [
+  'Bom dia! Antes de começar o dia, pega tua garrafa de água? 💧',
+  'Oi… primeiro a água. Enche a garrafa e deixa do teu lado hoje.',
+  'Dia novo! Um golinho pra ligar o corpo — cadê a garrafa?',
+  'Começa o dia por mim: pega água antes de tudo. Eu espero.',
+];
+const WATER_BEG = [
+  'Humana… tô fraquejando sem água. Por favor… um copo? 🥺',
+  'Nem um gole hoje ainda… as sombras secam sem você bebendo. Bebe?',
+  'Tô definhando aqui. Só preciso que você beba uma água. Por mim?',
+  'Meio-dia e nenhuma água… eu imploro: um copo agora, tá?',
+];
+const _pickPhrase = (arr) => arr[Math.floor(Math.random() * arr.length)];
 function narrate(state) {
   const mood = computeMood(state);
   // Acabou de beber → agradece por uns segundos (mesmo que ainda esteja atrás da meta).
@@ -671,6 +685,19 @@ function narrate(state) {
   // Nudge transitório (café/pausa) — some sozinho. Lembrete agendado ainda pode sobrepor via refreshSpeechAsync.
   if (_batNudge && Date.now() < _batNudge.until) return { mood: _batNudge.mood, text: _batNudge.text, sub: _batNudge.sub, actions: _batNudge.actions };
   const today = dayKey();
+  // #1 — Água no começo do dia / imploração após o meio-dia sem beber nada.
+  const _hour = new Date().getHours();
+  const _waterToday = (state.water && state.water.log && state.water.log[today]) || 0;
+  if (_waterToday === 0) {
+    if (_hour >= 12 && _hour < 22) {
+      return { mood: 'sede', text: _pickPhrase(WATER_BEG),
+        actions: [{ id: 'water-go', label: 'Vou beber agora', xp: '', icon: 'check', kind: 'solid' }] };
+    }
+    if (_hour >= 5 && _hour < 11) {
+      return { mood: 'radiante', text: _pickPhrase(WATER_MORNING), sub: 'Um golinho pra ligar o dia.',
+        actions: [{ id: 'water-go', label: 'Vou pegar', icon: 'check', kind: 'solid' }] };
+    }
+  }
   // NOTA: lembretes (água/remédio/leitura/mobi/atenção) NÃO entram aqui — são dirigidos por
   // refreshSpeechAsync() só quando disparam de verdade. Aqui é o estado "sem alerta pendente".
   const caf = state.negativeLimits?.caffeine;
@@ -6329,6 +6356,14 @@ async function init() {
       // pro card de água pra ela marcar no lugar certo quando/à medida que beber.
       await dismissReminder('agua');
       await refreshAll();
+      const card = $('waterCard');
+      if (card) {
+        card.classList.remove('water-alert'); void card.offsetWidth; card.classList.add('water-alert');
+        card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+    else if (act === 'water-go') {
+      // #1 — convite/imploração de água do início do dia: leva pro card de água.
       const card = $('waterCard');
       if (card) {
         card.classList.remove('water-alert'); void card.offsetWidth; card.classList.add('water-alert');
