@@ -1301,6 +1301,11 @@ async function applyInboxEvent(ev) {
         if (i >= 0) { items.splice(i, 1); state = await window.jardim.state.patch({ notes: { ...(state.notes || {}), items } }); }
       }
       try { renderNotes(); } catch (e) {}
+    } else if (ev.type === 'skincare' && (ev.routine === 'am' || ev.routine === 'pm')) {
+      const sc = skinCfg(); const today = dayKey();
+      const log = sc.log[today] = sc.log[today] || {};
+      if (!log[ev.routine]) { log[ev.routine] = true; state = await window.jardim.state.patch({ skincare: sc }); await awardHabit('skincare_' + ev.routine); await recordActionDay(); }
+      try { renderSkincare(); } catch (e) {}
     } else { return true; } // tipo desconhecido → deleta
   } catch (e) { console.warn('[inbox] aplicar falhou', ev, e); return false; }
   const ids = [...seen, ev.id].slice(-400);
@@ -3377,6 +3382,91 @@ async function finishLeitura(completed) {
 
 /* ---------- BLOCO DE NOTAS ---------- */
 function newNoteId() { return 'n' + Date.now() + Math.random().toString(36).slice(2, 6); }
+
+/* ============ SKINCARE (banco de produtos + 2 rotinas · check da rotina inteira dá XP) ============ */
+const SKIN_LIB = {"demaquilante":{"label":"Demaquilar","name":"Óleo/bálsamo","icon":"🧴","info":{"funcao":"Remove maquiagem/protetor antes da limpeza (primeiro passo da 'dupla limpeza').","aplicar":"Óleo/bálsamo na pele SECA, massageie, emulsione com água e enxágue.","esperar":"Siga pra limpeza normal.","regra":"Só precisa nos dias de maquiagem/protetor pesado."}},"micelar":{"label":"Demaquilar","name":"Água micelar","icon":"💧","info":{"funcao":"Retira protetor solar e sujeira leve antes da limpeza — pré-limpeza suave.","aplicar":"Embeba um algodão e passe pelo rosto até sair limpo. Não precisa enxaguar (mas pode).","esperar":"Siga pra limpeza normal.","regra":"Use nos dias que passou protetor/maquiagem. Complementa a limpeza, não substitui."}},"limpeza":{"label":"Limpeza","name":"","icon":"🧼","info":{"funcao":"Tira sujeira e oleosidade e prepara a pele pros ativos.","aplicar":"Rosto molhado, uma noz em círculos suaves 30-60s, enxágue com água morna.","esperar":"Seque no toque. Pode seguir na hora.","regra":"Suave > agressiva — limpar demais irrita e dá rebote de óleo."}},"tonico":{"label":"Tônico","name":"","icon":"🌿","info":{"funcao":"Reequilibra e prepara a pele pós-limpeza.","aplicar":"Com as mãos ou algodão após limpar.","esperar":"Segue quando secar ao toque.","regra":"Evite tônicos com álcool (adstringentes) — ressecam."}},"vitc":{"label":"Antioxidante","name":"Vitamina C","icon":"🍊","info":{"funcao":"Protege dos radicais livres do dia e ajuda no colágeno/viço.","aplicar":"Poucas gotas no rosto seco, de manhã, antes do hidratante.","esperar":"~1min pra absorver antes do próximo.","regra":"Oxidou (amarela/marrom) = trocar. Prefira com ácido ferúlico."}},"niacinamida":{"label":"Equilíbrio","name":"Niacinamida","icon":"✨","info":{"funcao":"Controla óleo E reforça a barreira — coringa pro verão oleoso e pro inverno seco.","aplicar":"Sérum antes do hidratante, manhã ou noite. Combina com quase tudo.","esperar":"~1min pra absorver.","regra":"5% já resolve; acima de 10% pode irritar sem ganho."}},"azelaico":{"label":"Antimanchas","name":"Ácido azelaico","icon":"🌼","info":{"funcao":"Uniformiza o tom, ajuda em manchas/vermelhidão e acne — bem tolerado.","aplicar":"Fina camada na pele limpa, manhã ou noite.","esperar":"~5min antes do hidratante.","regra":"Pode arder de leve no começo; combina bem com niacinamida."}},"hialuronico":{"label":"Umectante","name":"Ác. hialurônico","icon":"💦","info":{"funcao":"Puxa água pra pele — hidratação e efeito 'plump'.","aplicar":"Na pele ÚMIDA (senão rouba água da pele), antes do hidratante.","esperar":"Sele por cima com hidratante em ~1min.","regra":"Em ar seco, sempre selar com creme — senão resseca."}},"esfoliante":{"label":"Esfoliação","name":"AHA/BHA","icon":"🧪","info":{"funcao":"Renova textura e desobstrui poro (bônus, não essencial).","aplicar":"À noite, na pele limpa e seca. 1-2x/semana pra começar.","esperar":"~10-20min antes do hidratante.","regra":"NUNCA na mesma noite do retinoide. Protetor no dia seguinte."}},"retinoide":{"label":"Renovação","name":"Retinoide","icon":"🌙","info":{"funcao":"Renovação celular, o principal anti-idade. Efeito em 4-12 semanas.","aplicar":"Pele SECA (~15min após lavar). Uma ERVILHA pro rosto todo, evitando os olhos.","esperar":"~15-20min antes do hidratante. Primeiras 3 semanas: sanduíche (hidratante→retinal→hidratante).","regra":"Nunca nos olhos. Só à noite. Comece 2x/semana. Irritou? Recua."}},"peptideos":{"label":"Firmeza","name":"Peptídeos","icon":"🔗","info":{"funcao":"Sinalizam colágeno — promissor, mas evidência ainda emergente.","aplicar":"Sérum antes do hidratante.","esperar":"~1min.","regra":"Marketing corre na frente da ciência — complemento, não milagre."}},"serum":{"label":"Tratamento","name":"Sérum","icon":"🧴","info":{"funcao":"Concentrado de ativo — o passo de 'tratamento'.","aplicar":"Poucas gotas na pele limpa, antes do hidratante.","esperar":"~1min pra absorver.","regra":"Do mais fino (aquoso) pro mais denso é a ordem geral."}},"ceramidas":{"label":"Barreira","name":"Ceramidas","icon":"🧱","info":{"funcao":"Reforça a barreira da pele — reduz sensibilidade e ressecamento.","aplicar":"Creme/sérum de ceramidas antes ou junto do hidratante.","esperar":"Pode ser o próprio hidratante.","regra":"Ótimo aliado quando o retinoide/ácido deixa a pele reativa."}},"hidratante":{"label":"Hidratação","name":"","icon":"💧","info":{"funcao":"Sela a hidratação e fortalece a barreira — habilita tolerar os ativos.","aplicar":"Camada fina na pele levemente úmida, rosto e pescoço.","esperar":"Último passo à noite. De dia, ~1min antes do protetor.","regra":"Barreira boa = menos irritação. Não pule."}},"olhos":{"label":"Contorno dos olhos","name":"","icon":"👁️","info":{"funcao":"Cuida da pele fina ao redor dos olhos (hidratação/olheira).","aplicar":"Ponto de arroz, batidinha suave com o anelar, no osso da órbita.","esperar":"Antes do hidratante do rosto.","regra":"Não puxe a pele; nunca leve retinoide forte pra tão perto do olho."}},"protetor":{"label":"Proteção","name":"Protetor solar","icon":"☀️","info":{"funcao":"Anti-idade nº1 na literatura — contextual pra você (baixa exposição).","aplicar":"Última etapa da manhã, generoso (2 dedos pro rosto + pescoço).","esperar":"~15min antes de sair/pegar sol.","regra":"Reaplique a cada 2-3h SE exposto. Sem janela/sol, o ganho é marginal — sem culpa."}},"mascara":{"label":"Máscara","name":"Argila/hidratante","icon":"🎭","info":{"funcao":"Tratamento pontual (argila = óleo; hidratante = barreira).","aplicar":"1-2x/semana sobre pele limpa, no tempo da embalagem.","esperar":"Enxágue e siga a rotina normal.","regra":"Argila não pode ressecar demais — tire antes de 'gretar'."}},"custom":{"label":"Passo","name":"","icon":"🧴","info":{}}};
+const DEFAULT_SKINCARE = {
+  am: [{type:'limpeza'},{type:'vitc'},{type:'hidratante'},{type:'protetor'}],
+  pm: [{type:'micelar'},{type:'limpeza'},{type:'niacinamida'},{type:'hidratante'}],
+  log: {}
+};
+let _skinEdit = false;
+function skinCfg(){ const sc = state.skincare; if (sc && Array.isArray(sc.am) && Array.isArray(sc.pm)){ sc.log = sc.log || {}; return sc; } return { am: DEFAULT_SKINCARE.am.map(x=>({...x})), pm: DEFAULT_SKINCARE.pm.map(x=>({...x})), log: {} }; }
+const _skinL = (s) => SKIN_LIB[s && s.type] || SKIN_LIB.custom;
+const skinIcon = (s) => _skinL(s).icon || '🧴';
+const skinTitle = (s) => (s.title && s.title.trim()) || _skinL(s).label;
+const skinIngr = (s) => _skinL(s).name || '';
+function skinStepHtml(r, s, i){
+  if (_skinEdit) return '<div class="sc-step edit"><span class="sc-ic">'+skinIcon(s)+'</span>'
+    + '<span class="sc-txt"><span class="sc-tt" contenteditable="true" data-r="'+r+'" data-i="'+i+'" data-f="title">'+escapeHtml(skinTitle(s))+'</span>'
+    + '<span class="sc-pp" contenteditable="true" data-r="'+r+'" data-i="'+i+'" data-f="product" data-ph="produto (opcional)">'+escapeHtml(s.product||'')+'</span></span>'
+    + '<button class="sc-x" data-r="'+r+'" data-i="'+i+'" title="Remover">×</button></div>';
+  const sub = [skinIngr(s), s.product].filter(Boolean).join(' · ');
+  return '<div class="sc-step"><span class="sc-ic">'+skinIcon(s)+'</span>'
+    + '<span class="sc-txt"><span class="sc-tt">'+escapeHtml(skinTitle(s))+'</span>'+(sub?'<span class="sc-sub">'+escapeHtml(sub)+'</span>':'')+'</span>'
+    + '<button class="sc-info-b" data-r="'+r+'" data-i="'+i+'" title="Info">ⓘ</button></div>';
+}
+function renderSkincare(){
+  const card = document.getElementById('skincareCard'); if (!card) return;
+  const sc = skinCfg();
+  const today = dayKey();
+  const log = sc.log[today] || {};
+  const routine = (r, name) => {
+    const steps = sc[r] || [];
+    return '<div class="sc-routine '+(log[r]?'done':'')+'">'
+      + '<div class="sc-rtop"><span class="sc-rname">'+name+'</span>'
+      + '<button class="sc-check '+(log[r]?'on':'')+'" data-r="'+r+'" type="button">'+(log[r]?'✓ feito':'marcar feito')+'</button></div>'
+      + '<div class="sc-steps">'+(steps.length?steps.map((x,i)=>skinStepHtml(r,x,i)).join(''):'<div class="sc-empty">Sem produtos — toque em <b>editar</b> e adicione.</div>')+'</div>'
+      + (_skinEdit?'<button class="sc-add" data-r="'+r+'" type="button">+ adicionar produto</button>':'')+'</div>';
+  };
+  card.style.display = '';
+  card.innerHTML = '<div class="sc-head"><span class="label">🧴 Skincare</span>'
+    + '<button class="sc-edit" id="scEdit" type="button">'+(_skinEdit?'✓ pronto':'editar')+'</button></div>'
+    + routine('am','☀️ Manhã') + routine('pm','🌙 Noite');
+  document.getElementById('scEdit').onclick = async () => { _skinEdit = !_skinEdit; if (!_skinEdit) await saveSkinEdits(); renderSkincare(); };
+  card.querySelectorAll('.sc-check').forEach(b => b.onclick = () => toggleSkinRoutine(b.dataset.r));
+  card.querySelectorAll('.sc-add').forEach(b => b.onclick = () => openSkinPicker(b.dataset.r));
+  card.querySelectorAll('.sc-info-b').forEach(b => b.onclick = () => openSkinInfo(b.dataset.r, +b.dataset.i));
+  if (_skinEdit){
+    card.querySelectorAll('.sc-x').forEach(b => b.onclick = async () => { await removeSkinStep(b.dataset.r, +b.dataset.i); });
+    card.querySelectorAll('[contenteditable]').forEach(el => el.addEventListener('blur', saveSkinEdits));
+  }
+}
+async function saveSkinEdits(){
+  const card = document.getElementById('skincareCard'); if (!card) return;
+  const sc = skinCfg();
+  card.querySelectorAll('[contenteditable]').forEach(el => { const r=el.dataset.r, i=+el.dataset.i, f=el.dataset.f; if (sc[r] && sc[r][i]) sc[r][i][f] = (el.textContent||'').trim(); });
+  state = await window.jardim.state.patch({ skincare: sc });
+}
+async function removeSkinStep(r, i){ const sc = skinCfg(); if (sc[r]) sc[r].splice(i,1); state = await window.jardim.state.patch({ skincare: sc }); renderSkincare(); }
+async function toggleSkinRoutine(r){
+  const sc = skinCfg(); const today = dayKey();
+  const log = sc.log[today] = sc.log[today] || {};
+  const was = !!log[r]; log[r] = !was;
+  state = await window.jardim.state.patch({ skincare: sc });
+  if (!was && log[r]) { await awardHabit('skincare_' + r); await recordActionDay(); celebrateCare('play'); }
+  renderSkincare();
+}
+function openSkinPicker(r){
+  const scrim = document.getElementById('skinPickScrim'); if (!scrim) return;
+  const grid = document.getElementById('skinPickGrid');
+  grid.innerHTML = Object.keys(SKIN_LIB).map(k => { const t = SKIN_LIB[k]; return '<button class="sc-pcard" data-k="'+k+'" type="button"><span class="sc-pic">'+t.icon+'</span><span class="sc-pl">'+escapeHtml(t.label)+(t.name?'<em>'+escapeHtml(t.name)+'</em>':'')+'</span></button>'; }).join('');
+  grid.querySelectorAll('.sc-pcard').forEach(b => b.onclick = async () => {
+    const k = b.dataset.k; const sc = skinCfg(); sc[r] = sc[r] || [];
+    sc[r].push(k === 'custom' ? { type:'custom', title:'Novo passo', product:'' } : { type:k });
+    state = await window.jardim.state.patch({ skincare: sc });
+    scrim.classList.remove('show'); _skinEdit = true; renderSkincare();
+  });
+  scrim.classList.add('show');
+}
+function openSkinInfo(r, i){
+  const sc = skinCfg(); const s = sc[r] && sc[r][i]; if (!s) return;
+  const inf = _skinL(s).info || {}; const scrim = document.getElementById('skinInfoScrim'); if (!scrim) return;
+  document.getElementById('skinInfoTitle').textContent = skinTitle(s);
+  const rows = [['Função', inf.funcao], ['Como usar', inf.aplicar], ['Esperar', inf.esperar], ['Regra', inf.regra]].filter(x => x[1]);
+  document.getElementById('skinInfoBody').innerHTML = rows.map(x => '<div class="sc-inf-row"><b>'+x[0]+'</b><span>'+escapeHtml(x[1])+'</span></div>').join('') || '<div class="sc-inf-row"><span>Passo personalizado.</span></div>';
+  scrim.classList.add('show');
+}
 
 function renderNotes() {
   const card = $('notesCard');
@@ -6169,6 +6259,7 @@ async function refreshAll() {
   renderReading();
   renderNotes();
   renderCycle();
+  renderSkincare();
   renderBreakCard();
   renderAchShowcase();
   renderAchFooter();
@@ -6219,6 +6310,9 @@ async function init() {
   // v1.5 · drag por JS (não confiar no app-region) — em TODAS as plataformas.
   document.body.classList.add('jsdrag');
   _initWindowDrag();
+  // Skincare: fechar os scrims (picker/info)
+  const _skinClose = (id) => { const sc = document.getElementById(id); if (!sc) return; sc.querySelector('.sc-scrim-x').onclick = () => sc.classList.remove('show'); sc.addEventListener('click', (e) => { if (e.target === sc) sc.classList.remove('show'); }); };
+  _skinClose('skinPickScrim'); _skinClose('skinInfoScrim');
   // v1.5 · preenche os ícones inline estáticos (header, cards de ação) — troca os emojis
   applyStaticIcons();
   // Unlock Web Audio no primeiro gesture (autoplay policy)

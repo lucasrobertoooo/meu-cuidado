@@ -503,6 +503,7 @@ function buildSnapshot(state) {
     streaks: { pilula: stt.pilulaStreak || 0, remedio: med.streakDays || 0 },
     identity: s.identity || '',
     cycle: _slimCycle(s.cycle),
+    skincare: _slimSkincare(s.skincare, day),
     priorities: (s.intents || []).map(it => ({ id: it.id || ('p' + (it.createdAt || '')), text: it.text || '', done: !!it.done })),
     notes: (((s.notes && s.notes.items) || []).slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 50))
       .map(n => ({ id: n.id, title: n.title || '', body: n.body || '', updatedAt: n.updatedAt || n.createdAt || 0 })),
@@ -533,6 +534,13 @@ function _slimCycle(cyc) {
   }
   const today = _dayKeyLocal();
   return { flows, today: (ent[today] && ent[today].flow) || 0, logged: !!ent[today] };
+}
+// skincare: passos (tipo/título/produto) das 2 rotinas + o que foi feito hoje
+function _slimSkincare(sk, day) {
+  if (!sk || !Array.isArray(sk.am) || !Array.isArray(sk.pm)) return null;
+  const slim = (arr) => (arr || []).map(x => ({ t: x.type || 'custom', n: x.title || '', p: x.product || '' }));
+  const log = (sk.log && sk.log[day]) || {};
+  return { am: slim(sk.am), pm: slim(sk.pm), done: { am: !!log.am, pm: !!log.pm } };
 }
 function _ghReq(cfg, method, apiPath, bodyObj) {
   return new Promise((resolve, reject) => {
@@ -673,7 +681,8 @@ async function pollInbox() {
       const valid = ev && ev.id && (
         (ev.type === 'checkin' && ev.habit) ||
         (ev.type === 'priority' && ev.action && ev.pid) ||
-        (ev.type === 'note' && ev.action && ev.nid)
+        (ev.type === 'note' && ev.action && ev.nid) ||
+        (ev.type === 'skincare' && (ev.routine === 'am' || ev.routine === 'pm'))
       );
       if (valid) {
         _inboxMeta[ev.id] = { name: f.name, sha: f.sha };

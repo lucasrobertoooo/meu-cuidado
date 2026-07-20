@@ -137,6 +137,8 @@
 
     <section class="cycle-card" id="cycleCard"></section>
 
+    <section class="card skincare-card" id="skincareCard" style="display:none"></section>
+
     <div class="ach-showcase" id="achShowcase"></div>
 
     <footer class="bottom-note">
@@ -150,6 +152,19 @@
 
   <div class="scrim hidden" id="scrim">
     <div class="scrim-panel" id="scrimPanel"></div>
+  </div>
+
+  <div class="sc-scrim" id="skinPickScrim">
+    <div class="sc-scrim-panel">
+      <div class="sc-scrim-head"><span>Adicionar produto</span><button class="sc-scrim-x" id="skinPickClose" type="button">×</button></div>
+      <div class="sc-pgrid" id="skinPickGrid"></div>
+    </div>
+  </div>
+  <div class="sc-scrim" id="skinInfoScrim">
+    <div class="sc-scrim-panel">
+      <div class="sc-scrim-head"><b id="skinInfoTitle"></b><button class="sc-scrim-x" id="skinInfoClose" type="button">×</button></div>
+      <div class="sc-inf-body" id="skinInfoBody"></div>
+    </div>
   </div>
 
   <script src="app.js"></script>
