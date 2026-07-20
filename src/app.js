@@ -777,16 +777,21 @@ async function refreshSpeechAsync() {
       `<button class="speech-btn solid" data-act="${c.okId}" type="button">${ICN('check')}<span>${escapeHtml(c.ok)}</span></button>` +
       `<button class="speech-btn ghost" data-act="${c.laterId}" type="button">${ICN('clock')}<span>Depois</span></button>`;
     if (box) { box.setAttribute('data-mood', c.mood); box.classList.add('has-actions'); }
-    // Acopla a CARA do blob ao lembrete (sede/murcha/etc).
+    // Acopla a CARA do blob ao lembrete (sede/murcha/etc) — no personagem GRANDE e no MINI.
+    const st = levelInfo(state.xp).idx;
     const plantEl = $('plant');
     if (plantEl) {
-      const st = levelInfo(state.xp).idx;
       plantEl.innerHTML = _creatureSVG(st, { mood: c.mood });
       plantEl.classList.remove('mood-radiante', 'mood-tranquila', 'mood-sede', 'mood-murcha', 'mood-escondida');
       plantEl.classList.add('mood-' + c.mood);
       plantEl.setAttribute('data-mood', c.mood);
       renderCreatureFx(c.mood);
     }
+    // Mini-bolha: mesmo humor do grande (senão ficam divergentes com lembrete pendente).
+    const miniFace = $('miniFace'), miniView = $('miniView'), miniBub = $('miniBubble');
+    if (miniFace) miniFace.innerHTML = _creatureSVG(st, { mood: c.mood });
+    if (miniView) miniView.setAttribute('data-mood', c.mood);
+    if (miniBub) miniBub.className = 'mini-bubble mood-' + c.mood;
   } catch (e) { /* silencioso */ }
 }
 // Dispensa (marca como atendidos) os keys pendentes de um lembrete.
@@ -1036,7 +1041,7 @@ function renderMini(state) {
   if (!view) return;
   const li = levelInfo(state.xp);
   const st = li.idx;
-  let mood = computeMood(state);
+  let mood = narrate(state).mood; // MESMA fonte do personagem grande (renderPlant) — antes usava só computeMood e divergia
   if (typeof window !== 'undefined' && window._mjDebugMood) mood = window._mjDebugMood;
 
   // Carinha do blob (reusa o mesmo render do jardim central)
